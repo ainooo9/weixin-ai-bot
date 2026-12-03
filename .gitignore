@@ -1,0 +1,30 @@
+# Dependencies & build output
+node_modules/
+dist/
+*.js
+*.d.ts
+!src/vendor.d.ts
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+sandbox/sandbox.config.json
+
+# Runtime state, logs, backups & sandbox user data
+logs/
+*.log
+*.bak
+*.bak.*
+admin/.demo-state/
+sandbox/users/
+sandbox/usage/
+sandbox/.trash/
+
+# Python & IDE / OS caches
+scripts/__pycache__/
+__pycache__/
+.claude/
+.vscode/
+.DS_Store
+Thumbs.db

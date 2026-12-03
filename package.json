@@ -1,0 +1,32 @@
+{
+  "name": "weixin-claude-bot",
+  "version": "1.0.0",
+  "description": "Full-featured WeChat AI Bot via iLink protocol with multi-account support, Docker multi-user sandbox, local web admin dashboard, multi-backend engines, and auto-restart watchdog.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "start": "node --import tsx src/index.ts",
+    "stop": "node scripts/stop-bot.mjs",
+    "login": "node --import tsx src/login.ts",
+    "add-account": "node --import tsx src/add-account.ts",
+    "config": "node --import tsx src/config.ts",
+    "admin": "node admin/server.mjs",
+    "watchdog": "node scripts/bot-watchdog.mjs",
+    "watchdog:check": "node scripts/bot-watchdog.mjs --check-only",
+    "test": "node --import tsx --test --test-isolation=none --test-concurrency=1 src/media.test.ts src/telemetry.test.ts src/douyin-quota.test.ts src/wechat-text.test.ts src/claude/concealment.test.ts src/claude/sandbox-warmup.test.ts src/claude/antigravity.test.ts src/claude/grok.test.ts src/chat-query.test.ts src/add-user.test.ts scripts/bot-watchdog.test.mjs admin/test/events.test.mjs admin/test/policy-store.test.mjs admin/test/profiles.test.mjs admin/test/user-delete.test.mjs admin/test/server.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.2.0",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "weixin-ilink": "^0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/qrcode": "^1.5.6",
+    "tsx": "^4",
+    "typescript": "^5"
+  }
+}

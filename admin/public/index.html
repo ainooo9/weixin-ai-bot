@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微信 Bot 后台 · Claude 接入监控</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2367c7b5'/%3E%3Ctext x='16' y='22' font-size='18' text-anchor='middle' fill='%230f172a'%3E%E5%BE%AE%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">微</span>
+    <div class="brand-text">
+      <h1>微信 Bot 后台</h1>
+      <p>Claude 接入 · 用户与权限监控</p>
+    </div>
+  </div>
+
+  <div class="status-cluster" aria-live="polite">
+    <span id="botStatus" class="status-pill status-unknown"><span class="dot" aria-hidden="true"></span><span id="botStatusText">检查中</span></span>
+    <span id="modelChip" class="chip">模型 —</span>
+    <span id="sandboxChip" class="chip">沙箱 —</span>
+    <span id="heartbeatText" class="muted">心跳 —</span>
+  </div>
+
+  <div class="controls">
+    <div class="segmented" id="rangeTabs" role="group" aria-label="时间范围">
+      <button type="button" data-range="today">今日</button>
+      <button type="button" data-range="7d" class="active" aria-pressed="true">7 天</button>
+      <button type="button" data-range="30d">30 天</button>
+    </div>
+    <label class="toggle" title="隐藏微信 ID 中间部分">
+      <input type="checkbox" id="maskToggle" checked>
+      <span>ID 脱敏</span>
+    </label>
+    <button type="button" class="btn" id="refreshBtn">刷新</button>
+    <button type="button" class="btn ghost" id="themeBtn" aria-label="切换主题">浅色</button>
+  </div>
+</header>
+
+<nav class="view-tabs" id="viewTabs" aria-label="页面分区">
+  <button type="button" data-view="overview" class="active" aria-pressed="true">
+    <span class="view-title">概览</span>
+    <span class="view-sub">谁在用、用了多少</span>
+  </button>
+  <button type="button" data-view="users" aria-pressed="false">
+    <span class="view-title">用户与权限</span>
+    <span class="view-sub">谁能用、限额多少</span>
+  </button>
+  <button type="button" data-view="ops" aria-pressed="false">
+    <span class="view-title">运行与事件</span>
+    <span class="view-sub">是否正常、发生了什么</span>
+  </button>
+</nav>
+
+<div id="warnings" class="warnings" role="status"></div>
+
+<main id="main">
+  <section class="view" data-view="overview">
+    <p class="page-lead">
+      先看这里了解整体用量。所有数字只统计真实用户，自测脚本产生的 <code>selftest_*</code> 假账号已自动排除。
+    </p>
+
+    <section class="panel" aria-labelledby="kpiTitle">
+      <h2 id="kpiTitle" class="sr-only">关键指标</h2>
+      <div class="kpi-grid" id="kpiGrid"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="trendTitle">
+      <header class="panel-head">
+        <div>
+          <h2 id="trendTitle">消息与活跃用户</h2>
+          <p class="muted">按天统计；消息量为通过白名单的消息</p>
+        </div>
+        <div id="trendLegend" class="legend"></div>
+      </header>
+      <div id="trendChart" class="chart" role="img" aria-label="消息与活跃用户趋势图"></div>
+    </section>
+
+    <div class="two-col">
+      <section class="panel" aria-labelledby="tokenTitle">
+        <header class="panel-head">
+          <div>
+            <h2 id="tokenTitle">Token 消耗</h2>
+            <p class="muted">输入 / 输出 / 缓存读 / 缓存写</p>
+          </div>
+          <div id="tokenLegend" class="legend"></div>
+        </header>
+        <div id="tokenChart" class="chart" role="img" aria-label="Token 消耗堆叠柱状图"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="failTitle">
+        <header class="panel-head">
+          <div>
+            <h2 id="failTitle">失败与拒绝</h2>
+            <p class="muted">失败分类、空回复、配额与余额拒绝</p>
+          </div>
+          <div id="failLegend" class="legend"></div>
+        </header>
+        <div id="failChart" class="chart" role="img" aria-label="失败分类堆叠柱状图"></div>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="heatTitle">
+      <header class="panel-head">
+        <div>
+          <h2 id="heatTitle">活跃时段</h2>
+          <p class="muted">24 小时 × 7 天，颜色越深消息越多</p>
+        </div>
+        <div class="heat-legend" aria-hidden="true">
+          <span class="muted">少</span><span class="heat-scale"></span><span class="muted">多</span>
+        </div>
+      </header>
+      <div id="heatmap" class="heatmap-wrap"></div>
+    </section>
+  </section>
+
+  <section class="view" data-view="users" hidden>
+    <p class="page-lead">
+      这一页回答“谁能用、能用多少”。用户表默认只显示 <code>config.json</code> 里配置过的人；
+      陌生人尝试使用会出现在右侧「未授权申请」。
+    </p>
+
+    <div id="restartBanner" class="banner warning" role="status" hidden>
+      <strong>需要手动重启 Bot</strong>
+      <span id="restartBannerText"></span>
+    </div>
+
+    <section class="panel" aria-labelledby="usersTitle">
+      <header class="panel-head">
+        <div>
+          <h2 id="usersTitle">用户</h2>
+          <p id="userSummary" class="muted">—</p>
+        </div>
+        <div class="toolbar">
+          <label class="toggle" title="默认只显示 config.json 里配置过或已备注的用户">
+            <input type="checkbox" id="showUnconfigured">
+            <span id="showUnconfiguredLabel">显示未配置 ID</span>
+          </label>
+          <label class="toggle" title="显示已彻底删除的 tombstone 用户">
+            <input type="checkbox" id="showDeleted">
+            <span id="showDeletedLabel">显示已删除</span>
+          </label>
+          <label class="tag-filter">
+            <span class="sr-only">按标签筛选</span>
+            <select id="tagFilter">
+              <option value="">全部标签</option>
+            </select>
+          </label>
+          <label class="search">
+            <span class="sr-only">搜索用户</span>
+            <input type="search" id="userSearch" placeholder="搜索备注名 / ID / 标签">
+          </label>
+          <span id="userCount" class="muted"></span>
+        </div>
+      </header>
+      <p class="field-help">
+        权限档位：<b>trusted</b> = 本机直连（权限最大）；<b>sandbox</b> = Docker 隔离。
+        联网范围：<b>gateway</b> = 只能连模型网关；<b>open</b> = 可访问外网。
+        今日已用来自沙箱配额账本，包含失败次数。
+      </p>
+      <div class="model-default">
+        <label class="search">
+          <span>默认模型</span>
+          <input type="text" id="defaultModelInput" list="modelSuggestions"
+            placeholder="留空 = 跟随各路径默认" autocomplete="off">
+        </label>
+        <button type="button" class="btn ghost" id="defaultModelSave">保存默认模型</button>
+        <span id="defaultModelHint" class="muted">改完下一条消息生效，不会通知用户。</span>
+      </div>
+      <div class="model-default">
+        <label class="search">
+          <span>本机直连引擎</span>
+          <select id="localBackendSelect">
+            <option value="claude">Claude Code</option>
+            <option value="antigravity">Antigravity (Gemini 账号)</option>
+          </select>
+        </label>
+        <label class="search">
+          <span>Antigravity 模型</span>
+          <input type="text" id="agyModelInput" list="modelSuggestions"
+            placeholder="gemini-4-neon-high" autocomplete="off">
+        </label>
+        <button type="button" class="btn ghost" id="localBackendSave">保存直连引擎</button>
+        <span id="localBackendHint" class="muted">只影响本机直连（trusted）账号，沙箱用户仍走 Docker；下一条消息生效。</span>
+      </div>
+      <div class="table-wrap">
+        <table id="userTable" class="data-table">
+          <thead>
+            <tr>
+              <th><button type="button" data-sort="userId">用户</button></th>
+              <th><button type="button" data-sort="tier">权限档位</button></th>
+              <th><button type="button" data-sort="network">联网范围</button></th>
+              <th>运行位置</th>
+              <th class="num">今日已用（配额）</th>
+              <th class="num"><button type="button" data-sort="messages">区间消息</button></th>
+              <th><button type="button" data-sort="lastActive">最后活跃</button></th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="two-col">
+      <section class="panel" aria-labelledby="permTitle">
+        <header class="panel-head">
+          <div>
+            <h2 id="permTitle">权限分布与配额</h2>
+            <p class="muted">档位、网络、运行位置；今日配额利用率</p>
+          </div>
+        </header>
+        <div id="permPanel" class="perm-panel"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="riskTitle">
+        <header class="panel-head">
+          <div>
+            <h2 id="riskTitle">高风险与未授权</h2>
+            <p class="muted">按当前配置实时计算</p>
+          </div>
+        </header>
+        <div id="riskPanel" class="risk-panel"></div>
+      </section>
+    </div>
+  </section>
+
+  <section class="view" data-view="ops" hidden>
+    <p class="page-lead">
+      这一页看 Bot 现在是否正常、最近发生了什么。事件流只记录账号、耗时、token 与错误类型，不包含聊天正文。
+    </p>
+
+    <div class="two-col">
+      <section class="panel" aria-labelledby="feedTitle">
+        <header class="panel-head">
+          <div>
+            <h2 id="feedTitle">实时事件</h2>
+            <p class="muted">每 5 秒刷新，不包含聊天正文</p>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="btn small" id="pauseFeed">暂停</button>
+          </div>
+        </header>
+        <div id="eventFeed" class="feed" aria-live="off"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="healthTitle">
+        <header class="panel-head">
+          <div>
+            <h2 id="healthTitle">系统健康</h2>
+            <p class="muted">心跳、Docker、余额、磁盘与账本</p>
+          </div>
+        </header>
+        <div id="healthPanel" class="health-panel"></div>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="auditTitle">
+      <header class="panel-head">
+        <div>
+          <h2 id="auditTitle">审计记录</h2>
+          <p class="muted">后台或命令行对权限配置的每一次修改</p>
+        </div>
+      </header>
+      <div id="auditList" class="audit-list"></div>
+    </section>
+  </section>
+
+  <p class="footnote muted">
+    数据来源：Bot 事件账本（<code>telemetry/events-*.jsonl</code>）、沙箱配额账本、配置与心跳。
+    历史数据从监控上线开始积累；不存储聊天正文与凭证。
+  </p>
+</main>
+
+<div id="drawerBackdrop" class="backdrop" hidden></div>
+<aside id="drawer" class="drawer" hidden aria-label="用户详情">
+  <div class="drawer-head">
+    <div>
+      <h2 id="drawerTitle">用户详情</h2>
+      <p id="drawerSub" class="muted"></p>
+    </div>
+    <button type="button" class="icon-btn" id="drawerClose" aria-label="关闭详情">×</button>
+  </div>
+  <div id="drawerBody" class="drawer-body"></div>
+</aside>
+
+<div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <form id="policyForm" class="modal-card">
+    <header class="modal-head">
+      <div>
+        <h2 id="modalTitle">编辑用户权限</h2>
+        <p id="modalUser" class="muted"></p>
+      </div>
+      <button type="button" class="icon-btn" id="modalClose" aria-label="关闭编辑框">×</button>
+    </header>
+
+    <div class="form-grid">
+      <label class="check">
+        <input type="checkbox" id="fAllowed">
+        <span>允许使用（关闭后从白名单与信任名单移除）</span>
+      </label>
+
+      <label class="check">
+        <input type="checkbox" id="fDouyin">
+        <span>允许抓抖音评论（可选插件，需配置 MONID_BIN；普通用户每天最多 3 次）</span>
+      </label>
+
+      <label>
+        <span>执行档位</span>
+        <select id="fTier">
+          <option value="sandbox">sandbox —— 容器隔离，只能看自己的目录</option>
+          <option value="trusted">trusted —— 本机直连，可读写整台电脑</option>
+        </select>
+      </label>
+
+      <label>
+        <span>网络策略</span>
+        <select id="fNetwork">
+          <option value="gateway">gateway —— 只能访问模型网关</option>
+          <option value="open">open —— 可以访问外网</option>
+        </select>
+      </label>
+
+      <label>
+        <span>模型</span>
+        <input type="text" id="fModel" list="modelSuggestions"
+          placeholder="留空 = 使用全局默认" autocomplete="off">
+        <span class="hint" id="fModelHint">当前实际：—</span>
+      </label>
+
+      <label>
+        <span>执行引擎</span>
+        <select id="fBackend">
+          <option value="">跟随默认（直连按全局 / 沙箱走 Docker）</option>
+          <option value="claude">Claude Code / Docker 沙箱</option>
+          <option value="antigravity">Antigravity (Gemini 账号)</option>
+          <option value="grok">Grok（Grok 4.7 Fast）</option>
+        </select>
+        <span class="hint" id="fBackendHint">当前实际：—</span>
+      </label>
+
+      <label>
+        <span>每日对话次数上限</span>
+        <input type="number" id="fReplies" min="0" max="10000000" step="1" inputmode="numeric">
+        <span class="hint">0 表示不限</span>
+      </label>
+
+      <label>
+        <span>每日 token 上限</span>
+        <input type="number" id="fTokens" min="0" max="10000000" step="1" inputmode="numeric">
+        <span class="hint">0 表示不限；只统计输入与输出 token</span>
+      </label>
+    </div>
+
+    <div id="diffPreview" class="diff-preview" hidden></div>
+    <p id="modalError" class="form-error" role="alert" hidden></p>
+
+    <footer class="modal-foot">
+      <button type="button" class="btn ghost" id="modalCancel">取消</button>
+      <button type="submit" class="btn primary" id="modalSave">保存</button>
+    </footer>
+  </form>
+</div>
+
+<div id="profileModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+  <form id="profileForm" class="modal-card">
+    <header class="modal-head">
+      <div>
+        <h2 id="profileTitle">编辑用户资料</h2>
+        <p id="profileUser" class="muted"></p>
+      </div>
+      <button type="button" class="icon-btn" id="profileClose" aria-label="关闭资料编辑框">×</button>
+    </header>
+
+    <div class="form-grid">
+      <label>
+        <span>备注名</span>
+        <input type="text" id="pDisplayName" maxlength="40" placeholder="例如：张三 / 市场部试用">
+        <span class="hint">只影响后台显示，不修改微信 ID，也不影响 Bot 行为</span>
+      </label>
+
+      <label>
+        <span>说明</span>
+        <textarea id="pNote" rows="4" maxlength="500" placeholder="例如：市场部试用账号，10 月底到期"></textarea>
+      </label>
+
+      <label>
+        <span>标签</span>
+        <input type="text" id="pTags" maxlength="220" placeholder="用逗号分隔，例如：市场部, 试用">
+        <span class="hint">最多 10 个标签，每个 20 字以内</span>
+      </label>
+    </div>
+
+    <div id="pTagPreview" class="tag-list" aria-live="polite"></div>
+    <p id="profileError" class="form-error" role="alert" hidden></p>
+
+    <footer class="modal-foot">
+      <button type="button" class="btn ghost" id="profileCancel">取消</button>
+      <button type="submit" class="btn primary" id="profileSave">保存资料</button>
+    </footer>
+  </form>
+</div>
+
+<div id="deleteModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+  <div class="modal-card delete-card">
+    <header class="modal-head">
+      <div>
+        <h2 id="deleteTitle">删除用户</h2>
+        <p id="deleteUser" class="muted"></p>
+      </div>
+      <button type="button" class="icon-btn" id="deleteClose" aria-label="关闭删除框">×</button>
+    </header>
+
+    <div id="deleteBody" class="delete-preview"></div>
+
+    <label id="deleteConfirmWrap" class="delete-confirm" hidden>
+      <span>请输入 <code id="deleteExpected"></code> 确认彻底删除：</span>
+      <input type="text" id="deleteConfirmInput" autocomplete="off" spellcheck="false">
+    </label>
+
+    <p id="deleteError" class="form-error" role="alert" hidden></p>
+
+    <footer class="modal-foot">
+      <button type="button" class="btn ghost" id="deleteCancel">取消</button>
+      <button type="button" class="btn danger ghost" id="deleteAccessBtn">仅移除权限</button>
+      <button type="button" class="btn danger" id="deletePurgeBtn" disabled>彻底删除</button>
+    </footer>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+<datalist id="modelSuggestions"></datalist>
+
+<script type="module" src="/app.mjs"></script>
+</body>
+</html>

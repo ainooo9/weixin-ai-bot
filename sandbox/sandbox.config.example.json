@@ -1,0 +1,15 @@
+{
+  "image": "claude-sandbox:3",
+  "memory": "1g",
+  "cpus": "1",
+  "pidsLimit": 256,
+  "timeoutSec": 180,
+  "baseUrl": "https://api.anthropic.com",
+  "authToken": "sandbox-placeholder-token",
+  "upstreamAuthToken": "REPLACE_WITH_YOUR_ANTHROPIC_COMPATIBLE_API_KEY",
+  "model": "claude-sonnet-4-6",
+  "contextTokens": 922000,
+  "outputTokens": 393216,
+  "minBalance": 0,
+  "defaultNetwork": "gateway"
+}
