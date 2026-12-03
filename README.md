@@ -13,11 +13,32 @@
 
 ---
 
+## 最省事的装法：直接把下面这段话发给你的 AI
+
+不想自己敲命令？把下面整段话直接复制发给你常用的 AI 助手（**Claude Code / Antigravity / Cursor / Codex / OpenClaw** 等），它会自动帮你完成环境排查、下载安装、引导微信扫码、启动后台，并在微信 Bot 里自动把使用说明发给你：
+
+```text
+请帮我安装并配置这个全功能微信 AI Bot：
+https://github.com/ainooo9/weixin-ai-bot
+
+请严格先阅读仓库里的 AI-INSTALL.md 自动安装手册并按步骤执行：
+1. 自动检查我电脑的环境（Node.js、Git、Claude Code、Docker 等），帮我克隆仓库并安装依赖；
+2. 引导我用主微信扫码登录，自动写入安全的白名单和配置（绝不打印我的密钥或留空白名单）；
+3. 帮我启动微信 Bot 和本机管理后台（http://127.0.0.1:8787），确认心跳在线；
+4. 安装完成后，引导我在微信里给机器人发第一句“你好”，确认机器人已经在微信里把完整的使用说明发给我。
+全程用大白话告诉我需要点什么就行，不需要我手动敲命令。
+```
+
+> 专供 AI 读取执行的完整安装手册见：[AI-INSTALL.md](AI-INSTALL.md)
+
+---
+
 ## 核心功能一览
 
 | 模块 | 说明 |
 |---|---|
 | **单进程多微信账号** | 主号 + 任意数量附加号共用一个 Node 进程、各自独立轮询游标与会话记忆；管理员在微信里发 **“添加用户”** 即可自动出二维码、扫码后自动写入配置、问备注名并重启生效 |
+| **微信内自动发使用说明** | 新用户首次发消息自动下发对应档位的纯文本使用说明（管理员版 / 联网版 / 隔离版，绝不暴露内部参数）；随时发 **“使用说明 / 帮助 / 怎么用”** 可重看 |
 | **Docker 多用户强隔离沙箱** | 外部用户默认每条消息起一个**一次性容器**（`--rm`、`--cap-drop ALL`、`--no-new-privileges`、1GB 内存 / 1 CPU 上限），容器里只有该用户自己的 `/work`，看不到宿主机任何文件；内置 `agent-gateway` 反向代理，真实 API Key 仅留在网关，用户容器内无法获取 |
 | **可视化本机管理后台** | 访问 `http://127.0.0.1:8787`（仅回环、零外部依赖）：查看消息量 / 活跃用户 / 成功率 / Token / 成本 / 24×7 活跃热力图；在线编辑用户白名单、权限档位、联网策略、每日次数/Token 配额、独立模型与备注标签，配置热加载免重启，带审计日志与原子备份 |
 | **多 AI 执行引擎** | 支持本机 **Claude Code**、**Docker 沙箱 Claude**，并可选按用户指定 **Grok CLI** 或 **Antigravity CLI**；微信侧自动转纯文本并内置模型身份隐藏提示 |
@@ -185,6 +206,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-watchdog-task.ps1
 │   ├── login.ts                # 主账号二维码扫码登录
 │   ├── add-account.ts          # 附加账号扫码接入、写配置与自动重启
 │   ├── add-user.ts             # 微信内“添加用户”状态机与备注确认
+│   ├── usage-guide.ts          # 首次对话自动下发纯文本使用说明与口令重看
 │   ├── config.ts               # CLI 配置工具
 │   ├── store.ts                # 本地状态持久化（默认 ~/.weixin-claude-bot）
 │   ├── media.ts                # 微信文件/图片/语音/视频加解密收发与 outbox 自动回传
@@ -220,6 +242,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-watchdog-task.ps1
 │   ├── douyin-comments.py      # 可选：抖音评论并行抓取导出 Excel
 │   └── send-wechat-file.mjs    # 命令行主动给指定微信用户发文件
 ├── docs/                       # 协议教学、架构设计与运维指南
+├── AI-INSTALL.md               # 专供用户 AI 助手读取执行的一键自动安装手册
 ├── .env.example                # 环境变量配置示例
 ├── LICENSE                     # MIT License
 └── package.json

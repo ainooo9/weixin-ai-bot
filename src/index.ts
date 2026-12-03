@@ -107,6 +107,14 @@ import {
   type LocalBackend,
   type UserPolicy,
 } from "./store.js";
+import {
+  buildUsageGuide,
+  isSimpleGreeting,
+  isUsageGuideCommand,
+  markUsageGuideSent,
+  pickUsageGuideVariant,
+  shouldAutoSendUsageGuide,
+} from "./usage-guide.js";
 import { consumeDouyinQuota } from "./douyin-quota.js";
 import {
   classifyFailure,
@@ -2135,6 +2143,41 @@ export async function handleMessage(
     client.sendTyping(fromUser, contextToken).catch(() => {});
     await client.sendText(fromUser, "好，先不处理。", contextToken).catch(() => {});
     return;
+  }
+
+  // 使用说明：主动发“使用说明 / 帮助 / 怎么用”随时回发；新用户首次对话自动发一次。
+  const guideVariant = pickUsageGuideVariant({ isTrusted, useSandbox, network });
+  if (attachments.length === 0 && isUsageGuideCommand(text)) {
+    const guideText = buildUsageGuide(guideVariant);
+    try {
+      await client.sendTextChunked(fromUser, guideText, contextToken);
+      markUsageGuideSent(fromUser, guideVariant);
+    } catch (err) {
+      console.error(
+        "  [usage-guide] 发送使用说明失败:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+    return;
+  }
+
+  if (shouldAutoSendUsageGuide(fromUser)) {
+    const guideText = buildUsageGuide(guideVariant);
+    let sentGuide = false;
+    try {
+      await client.sendTextChunked(fromUser, guideText, contextToken);
+      markUsageGuideSent(fromUser, guideVariant);
+      sentGuide = true;
+    } catch (err) {
+      console.error(
+        "  [usage-guide] 首次自动发送使用说明失败:",
+        err instanceof Error ? err.message : err,
+      );
+    }
+    // 首次仅打招呼（如“你好 / 在吗 / 测试”）且说明已成功发出，直接结束不再重复回复。
+    if (sentGuide && attachments.length === 0 && isSimpleGreeting(text)) {
+      return;
+    }
   }
 
   // Show typing indicator (non-blocking, non-critical)
