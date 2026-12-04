@@ -2049,7 +2049,7 @@ export async function handleMessage(
         await client
           .sendText(
             fromUser,
-            "机器人没有开启沙箱隔离，为了安全暂时不能通过微信添加用户。请先在后台开启沙箱，再发“添加用户”。",
+            "机器人尚未开启 Docker 沙箱隔离，为了安全暂时不能通过微信添加用户。请先在电脑完成沙箱配置，运行 npm run config -- --sandbox-mode true 并重启后，再发“添加用户”。",
             contextToken,
           )
           .catch(() => {});
@@ -2148,7 +2148,7 @@ export async function handleMessage(
   // 使用说明：主动发“使用说明 / 帮助 / 怎么用”随时回发；新用户首次对话自动发一次。
   const guideVariant = pickUsageGuideVariant({ isTrusted, useSandbox, network });
   if (attachments.length === 0 && isUsageGuideCommand(text)) {
-    const guideText = buildUsageGuide(guideVariant);
+    const guideText = buildUsageGuide(guideVariant, { sandboxMode });
     try {
       await client.sendTextChunked(fromUser, guideText, contextToken);
       markUsageGuideSent(fromUser, guideVariant);
@@ -2162,7 +2162,7 @@ export async function handleMessage(
   }
 
   if (shouldAutoSendUsageGuide(fromUser)) {
-    const guideText = buildUsageGuide(guideVariant);
+    const guideText = buildUsageGuide(guideVariant, { sandboxMode });
     let sentGuide = false;
     try {
       await client.sendTextChunked(fromUser, guideText, contextToken);
@@ -2701,8 +2701,16 @@ export async function handleMessage(
     // 所有失败都要回一条，并说清楚是哪一类原因。
     // 不附带原始错误：错误里可能包含真实模型名/厂商，技术细节只进日志与遥测。
     const fail = describeFailure(err);
+    const adminTip =
+      isTrusted && !useSandbox
+        ? "（管理员排查：请在电脑项目目录运行 npm run doctor -- --smoke 查看具体原因）"
+        : "";
     await client
-      .sendText(fromUser, toPlainText(`${fail.icon} ${fail.label}：${fail.hint}`), contextToken)
+      .sendText(
+        fromUser,
+        toPlainText(`${fail.icon} ${fail.label}：${fail.hint}${adminTip}`),
+        contextToken,
+      )
       .catch(() => {});
   } finally {
     limiter.release();

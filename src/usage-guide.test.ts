@@ -39,6 +39,8 @@ test("识别主动请求使用说明的常见说法和引用回复", () => {
     "帮助",
     "怎么用？",
     "功能",
+    "你有什么功能?",
+    "你支持哪些功能？",
     "/help",
     "HELP!",
     "[引用: 欢迎]\n使用说明",
@@ -84,10 +86,15 @@ test("按用户权限档位选择对应版本，正文不含 Markdown 或内部�
     assert.doesNotMatch(text, /sandbox|gateway|claude|grok|antigravity|添加用户|8787/i);
   }
 
-  // 管理员版本包含“添加用户”与管理后台提示
-  const adminText = buildUsageGuide("trusted");
+  // 管理员版本包含“添加用户”与管理后台提示，并按 sandboxMode 区分文案
+  const adminText = buildUsageGuide("trusted", { sandboxMode: true });
   assert.match(adminText, /添加用户/);
+  assert.match(adminText, /直接.*二维码|生成二维码/);
   assert.match(adminText, /8787/);
+
+  const adminSingle = buildUsageGuide("trusted", { sandboxMode: false });
+  assert.match(adminSingle, /单人模式/);
+  assert.match(adminSingle, /--sandbox-mode true/);
 });
 
 test("去重状态读写与 selftest 账号豁免", () => {

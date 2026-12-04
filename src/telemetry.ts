@@ -167,7 +167,11 @@ export function classifyFailure(err: unknown): FailureKind {
 
   if (/超时|timeout|timed out|aborted/i.test(msg)) return "timeout";
   if (/余额不足|insufficient balance|quota|429|rate limit|已用完|额度/i.test(low)) return "quota";
-  if (/401|403|unauthorized|invalid api key|authentication|permission denied|授权失败/i.test(low)) {
+  if (
+    /401|403|unauthorized|invalid api key|invalid x-api-key|missing api key|not logged in|please run \/login|authentication|permission denied|授权失败/i.test(
+      low,
+    )
+  ) {
     return "auth";
   }
   if (/enoent|找不到沙箱启动器|not found|程序缺失/i.test(low)) return "missing";

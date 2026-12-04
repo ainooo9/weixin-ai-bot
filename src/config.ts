@@ -9,8 +9,10 @@
  *   npm run config -- --system-prompt "..."         # Set system prompt
  *   npm run config -- --cwd /path/to/dir            # Set working directory
  *   npm run config -- --multi-turn true             # Enable multi-turn conversations
+ *   npm run config -- --sandbox-mode true           # Enable/disable Docker multi-user sandbox
+ *   npm run config -- --local-backend claude        # Set default local backend (claude/antigravity/grok)
  */
-import { loadConfig, saveConfig, type PermissionMode } from "./store.js";
+import { loadConfig, saveConfig, type LocalBackend, type PermissionMode } from "./store.js";
 
 /** Full model IDs */
 const KNOWN_MODELS = [
@@ -42,12 +44,15 @@ const PERMISSION_MODES: { mode: PermissionMode; desc: string }[] = [
 ];
 
 const VALID_MODES = PERMISSION_MODES.map((p) => p.mode);
+const VALID_BACKENDS: LocalBackend[] = ["claude", "antigravity", "grok"];
 
 function printConfig() {
   const config = loadConfig();
   console.log("\n=== 当前配置 ===");
-  console.log(`模型 (--model):                ${config.model}`);
+  console.log(`本机引擎 (--local-backend):     ${config.localBackend}`);
+  console.log(`模型 (--model):                 ${config.model}`);
   console.log(`权限模式 (--permission-mode):   ${config.permissionMode}`);
+  console.log(`沙箱隔离 (--sandbox-mode):      ${config.sandboxMode ? "开启（支持添加多用户）" : "关闭（仅单人本机）"}`);
   console.log(`最大轮次 (--max-turns):         ${config.maxTurns}`);
   console.log(`工作目录 (--cwd):               ${config.cwd}`);
   console.log(`系统提示 (--system-prompt):     ${config.systemPrompt || "(无)"}`);
@@ -123,6 +128,25 @@ function main() {
           process.exit(1);
         }
         updates.multiTurn = next === "true";
+        i++;
+        hasChanges = true;
+        break;
+      case "--sandbox-mode":
+        if (!next || (next !== "true" && next !== "false")) {
+          console.error("--sandbox-mode 需要参数 (true/false)");
+          process.exit(1);
+        }
+        updates.sandboxMode = next === "true";
+        i++;
+        hasChanges = true;
+        break;
+      case "--local-backend":
+        if (!next || !VALID_BACKENDS.includes(next as LocalBackend)) {
+          console.error(`无效的本机引擎: ${next ?? "(空)"}`);
+          console.error(`可用引擎: ${VALID_BACKENDS.join(", ")}`);
+          process.exit(1);
+        }
+        updates.localBackend = next;
         i++;
         hasChanges = true;
         break;

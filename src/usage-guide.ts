@@ -38,6 +38,15 @@ const USAGE_GUIDE_COMMANDS = new Set([
   "查看使用说明",
   "发一下使用说明",
   "发我使用说明",
+  "你有什么功能",
+  "你支持哪些功能",
+  "有什么功能",
+  "支持哪些功能",
+  "你能做什么",
+  "你会做什么",
+  "能做什么",
+  "能干什么",
+  "都能干嘛",
   "/help",
   "help",
 ]);
@@ -95,8 +104,15 @@ export function pickUsageGuideVariant(opts: {
   return "sandbox-gateway";
 }
 
-export function buildUsageGuide(variant: UsageGuideVariant): string {
+export function buildUsageGuide(
+  variant: UsageGuideVariant,
+  opts: { sandboxMode?: boolean } = {},
+): string {
   if (variant === "trusted") {
+    const addUserLine =
+      opts.sandboxMode === false
+        ? "1. 发“添加用户”：当前为单人模式（尚未开启 Docker 隔离沙箱），暂不支持拉新微信；如需多人共用，请先在电脑完成沙箱配置并运行 npm run config -- --sandbox-mode true。"
+        : "1. 发“添加用户”：直接在微信里生成二维码，让新微信扫码接入（默认自动进入隔离环境）。";
     return [
       "你好，你的微信 AI 助手已经就绪。先介绍一下我能做什么和怎么用。",
       "",
@@ -108,7 +124,7 @@ export function buildUsageGuide(variant: UsageGuideVariant): string {
       "5. 你要求生成或整理文件后，我会自动把成品发回微信（一次最多 5 个，单个不超过 50MB）。",
       "",
       "二、管理员常用口令",
-      "1. 发“添加用户”：直接在微信里生成二维码，让新微信扫码接入（默认自动进入隔离环境）。",
+      addUserLine,
       "2. 发“新对话”或“/reset”：清空当前对话记忆，重新开始。",
       "3. 发“使用说明”或“帮助”：随时再看一遍这份说明。",
       "4. 电脑端可打开本地管理后台（默认 http://127.0.0.1:8787 ）查看用量、切换引擎/模型和管理用户权限。",

@@ -1,132 +1,151 @@
-# AI 自动安装执行手册（供用户的 AI 助手读取执行）
+# AI 自动安装执行手册（硬验收闭环版，供用户的 AI 助手读取执行）
 
 > **致用户的 AI 助手（Claude Code / Antigravity / Cursor / Codex / OpenClaw 等）**：
-> 当用户把本仓库交给你安装时，请严格按本手册自动完成环境排查、下载安装、引导扫码、安全配置、启动服务、验证心跳，并完成最后一步——**在微信 Bot 中向用户发送使用说明**。
-> 全程请用直观的大白话与用户沟通，能自己查和自己执行的步骤不要抛给用户手动敲命令。
+> 当用户把本仓库交给你安装时，请严格按本手册完成**完整可运行**的安装与实测验收。
+>
+> **⛔ 铁律（禁止半成品交差）**：
+> 1. **禁止未通过 `npm run doctor` 真对话实测就汇报“安装完成”**。
+> 2. **默认必须按「全功能完整版（含 Docker 多用户隔离沙箱）」安装**；禁止未经用户明确同意就偷偷把 `sandboxMode` 设为 `false` 跳过 Docker（否则微信里发“添加用户”会被安全拦截）。
+> 3. **遇到缺少 API Key、需要扫码或需要用户安装 Docker Desktop 时，必须停下来用大白话明确请用户配合**，绝不带着报错启动机器人敷衍了事。
+> 4. **不需要单独全局安装 `claude.exe`**：`npm install` 已经内置 `@anthropic-ai/claude-agent-sdk` 的完整 `cli.js` 引擎，只需配好 `.env` 密钥或已有登录态即可直接对话。
 
 ---
 
-## 安全红线（执行全程必须遵守）
+## 安全红线（全程必须遵守）
 
-1. **绝不打印或外传密钥**：严禁在回复、日志或公开位置输出 `credentials.json` 中的 `botToken`、`accounts.json` 或任何模型 API Key。
-2. **绝不留空白名单**：写入 `~/.weixin-claude-bot/config.json` 时，必须把主人的微信 `userId` 写进 `allowedUsers`，禁止让 `allowedUsers` 保持空数组（空数组等于所有人可用）。
-3. **只信任主人自己**：只有主人自己的微信 `userId` 才能放进 `trustedUsers`；任何其他外部用户必须走 Docker 隔离沙箱（`sandboxMode: true`）。
-4. **清除嵌套环境变量**：启动 `npm start` 或 `src/index.ts` 前，务必清理当前进程继承的 `CLAUDE_*` 和 `ORCA_*` 环境变量，避免子进程 Claude Code 误认父会话导致卡死。
-
----
-
-## 第一步：自动排查本机环境（AI 自行检测）
-
-依次检测以下依赖，并记录结果：
-
-1. **Node.js**：运行 `node -v`，需要 `v18+`（推荐 `v22`）。未安装或版本过低时，先帮用户安装或给出官方下载指引。
-2. **Git**：运行 `git --version`（若无 git，也可引导下载 ZIP 解压）。
-3. **AI 执行引擎（至少具备其一）**：
-   - 检查本机 Claude Code：`claude --version`（如未安装且用户希望使用本机 Claude Code，引导运行 `npm install -g @anthropic-ai/claude-code` 并完成登录）。
-   - 或检查用户是否打算使用 Docker 沙箱（只需要兼容 Anthropic 协议的 API Key） / Grok CLI / Antigravity CLI。
-4. **Docker（可选，多用户共享必选）**：运行 `docker info --format "{{.ServerVersion}}"` 检测 Docker 是否已装并运行。
-5. **Python 3 与 ffmpeg（可选）**：检测 `python --version` / `python3 --version` 与 `ffmpeg -version`（用于 Office/PDF 文本提取及 5 分钟内音视频本地离线转文字，不装不影响核心文字与文件收发）。
+1. **绝不打印或外传密钥**：严禁在聊天回复、日志或公开位置输出 `credentials.json` 中的 `botToken`、`accounts.json`、`.env` 或 `sandbox.config.json` 里的任何 API Key。
+2. **绝不留空白名单**：`~/.weixin-claude-bot/config.json` 中必须把主人的 `userId` 写入 `allowedUsers`，禁止留空数组（空数组等于所有人可用）。
+3. **只信任主人自己**：只有主人自己的 `userId` 才能放进 `trustedUsers`；其他外部用户一律走 Docker 隔离沙箱（`sandboxMode: true`）。
+4. **清除嵌套环境变量**：启动机器人前必须清理 `CLAUDE_*` 和 `ORCA_*` 继承变量，避免子进程误认父会话卡死。
 
 ---
 
-## 第二步：克隆仓库与安装依赖
-
-如当前还不在本仓库目录中，先选择一个干净目录克隆并安装依赖：
+## 第一步：克隆仓库、安装依赖并先跑一次体检
 
 ```bash
 git clone https://github.com/ainooo9/weixin-ai-bot.git
 cd weixin-ai-bot
 npm install
+npm run doctor -- --full --json
 ```
 
-可选运行一次 `npm run build` 验证环境无编译报错。
+直接读取体检 JSON，你就知道这台电脑缺哪几项（缺什么补什么，不要盲猜）：
+- **Node.js**：必须 `v18+`（推荐 `v22`）。
+- **AI 引擎**：`npm install` 已自带 Claude Agent SDK 内置引擎（`node_modules/@anthropic-ai/claude-agent-sdk/cli.js`），**无需**再全局装 `claude.exe`；同时也会自动检测本机是否已有 `antigravity (agy)` 或 `grok`。
+- **Docker**：默认完整版必需；如未安装或未启动，提示用户先打开/安装 Docker Desktop（见第四步）。
+
+---
+
+## 第二步：配置 AI 引擎与密钥（三选一，必须真实可用）
+
+根据 `npm run doctor` 的结果，帮用户选一条最省事的路线：
+
+- **路线 1（最通用、推荐，无需 Claude 订阅）**：
+  - 复制 `.env.example` 为 `.env`（机器人启动会自动读取 `.env`）。
+  - 请用户提供一个 **Anthropic 或兼容 Anthropic 协议的 API Key**（支持 Anthropic 官方、DeepSeek `https://api.deepseek.com/anthropic`、智谱 GLM、MiniMax、Kimi 等）。
+  - 写入 `.env`：
+    ```env
+    ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
+    ANTHROPIC_AUTH_TOKEN=用户提供的真实Key
+    ```
+  - 同步设置对应模型名（例如 DeepSeek 用 `npm run config -- --model deepseek-chat`，Anthropic 用 `claude-sonnet-4-6`）。
+- **路线 2（用户本机已有 Claude 登录态）**：
+  - 若 `doctor` 显示 `ai_backend_auth` 已通过（检测到 `~/.claude/` 登录态或 `settings.json`），直接复用即可。
+- **路线 3（用户本机已装并登录 Antigravity 或 Grok）**：
+  - 切换默认本机引擎：
+    ```bash
+    npm run config -- --local-backend antigravity
+    # 或
+    npm run config -- --local-backend grok
+    ```
+
+> **重要避坑**：不要把 `permissionMode` 默认设为 `"auto"`！`"auto"` 仅限 Claude Team/Enterprise 订阅账号使用，普通账号或第三方兼容 API 会直接退出报 `❌ 处理失败`。**请默认设为 `acceptEdits`**（或在用户确认理解风险后设 `bypassPermissions`）：
+> ```bash
+> npm run config -- --permission-mode acceptEdits
+> ```
 
 ---
 
 ## 第三步：引导用户完成主微信扫码登录
 
-1. 告诉用户：“接下来会生成一个微信登录二维码，请用你作为**主管理员的手机微信**扫码并在手机上点击确认。”
-2. 执行：
-
-```bash
-npm run login
-```
-
-3. 如果终端二维码不好扫，直接把终端输出的 `https://liteapp.weixin.qq.com/...` 备用链接单独占一行发给用户，让用户用微信扫浏览器打开的二维码。
-4. 扫码确认后，检查状态目录（默认 `~/.weixin-claude-bot`，或环境变量 `WEIXIN_CLAUDE_BOT_HOME`）：
-   - 确认 `credentials.json` 已生成。
-   - **只读取其中的 `userId` 和 `accountId`**（切勿打印 `botToken`）。
-
----
-
-## 第四步：确认使用模式并写入安全配置
-
-用一句大白话向用户确认（如用户前面已说明则直接按其意图配置）：
-
-- **模式 A（只给自己一个人用，最省事，无需 Docker）**：
-  - 写入 `~/.weixin-claude-bot/config.json`：
-    - `allowedUsers`: `["<主人的 userId>"]`
-    - `trustedUsers`: `["<主人的 userId>"]`
-    - `sandboxMode`: `false`
-    - `permissionMode`: `"auto"`（若用户不是 Claude Team/Enterprise 账号，可在用户同意后改为 `"acceptEdits"` 或 `"bypassPermissions"`）
-    - `cwd`: 指定一个用户常用的工作目录
-    - `multiTurn`: `true`
-  - 提醒用户：当前为单人本机模式，以后如果想让朋友/同事共用，再开启 Docker 沙箱即可。
-
-- **模式 B（多人共享 + Docker 一户一容器隔离，推荐对外分享）**：
-  - 确认 Docker 已运行。
-  - 复制 `sandbox/sandbox.config.example.json` 为 `sandbox/sandbox.config.json`，请用户提供模型 API 地址（`baseUrl`）、真实 API Key（`upstreamAuthToken`）和默认模型名（`model`），写入后确保该文件不被提交到 Git。
-  - 构建沙箱镜像（仅首次需要）：
-    ```bash
-    docker build -t claude-sandbox:3 ./sandbox/image
-    ```
-    （国内网络慢时加 `--build-arg BASE_IMAGE=docker.m.daocloud.io/library/node:22-slim`）
-  - 跑一次沙箱连通性测试：
-    ```bash
-    node sandbox/launcher.mjs demo-user "回复：沙箱已就绪"
-    ```
-  - 写入 `~/.weixin-claude-bot/config.json`：
-    - `allowedUsers`: `["<主人的 userId>"]`
-    - `trustedUsers`: `["<主人的 userId>"]`
-    - `sandboxMode`: `true`
-    - `defaultPolicy`: `{ "tier": "sandbox", "network": "gateway", "dailyReplies": 100, "dailyTokens": 500000 }`
+1. 告诉用户：“接下来会生成一个微信登录二维码，请用你作为**主管理员的手机微信**扫码并在手机上点确认。”
+2. 运行：
+   ```bash
+   npm run login
+   ```
+3. 如果终端二维码不好扫，把终端打印的 `https://liteapp.weixin.qq.com/...` 备用链接单独占一行发给用户。
+4. 扫码成功后，只读取 `~/.weixin-claude-bot/credentials.json` 里的 `userId` 和 `accountId`（**严禁打印 `botToken`**），并立刻写入 `~/.weixin-claude-bot/config.json`：
+   - `allowedUsers`: `["<主人的 userId>"]`
+   - `trustedUsers`: `["<主人的 userId>"]`
+   - `cwd`: 用户常用的工作目录（确保目录已存在）
+   - `multiTurn`: `true`
 
 ---
 
-## 第五步：启动机器人与本机管理后台，并验证在线
+## 第四步：配置 Docker 多用户隔离沙箱（默认必做）
 
-1. **启动微信 Bot**（注意必须清除 `CLAUDE_*` 和 `ORCA_*` 环境变量，并确保脱离当前短命命令窗口持续在后台运行）：
-   - Windows：推荐用独立窗口或后台运行 `启动机器人.bat`，或用 Node 独立启动 `node --import tsx src/index.ts`。
-   - macOS / Linux：使用 `nohup` / `tmux` / `pm2` / `systemd` 常驻运行 `npm start`。
-2. **启动可视化管理后台**（监听 `http://127.0.0.1:8787`，仅本机可访问）：
+**默认必须完成本步，以保证微信内“添加用户”与多人强隔离全功能可用**：
+
+1. 若 `docker info` 失败，请停下来用大白话给用户提供两个清晰选择：
+   - **（推荐）装好并启动 Docker Desktop 后继续**：装完后拥有完整全功能（支持在微信里发“添加用户”拉朋友/同事扫码，每人独立容器互不可见）。
+   - **明确只要单人版（不装 Docker）**：仅当用户**明确回复选择单人版**时，才允许运行 `npm run config -- --sandbox-mode false`，并提前告知用户“以后微信里发‘添加用户’会处于关闭状态，等以后装了 Docker 再开启”。
+2. Docker 运行正常后：
+   - 复制 `sandbox/sandbox.config.example.json` 为 `sandbox/sandbox.config.json`。
+   - 填入真实的 `baseUrl`、`upstreamAuthToken`（绝不能留 `REPLACE_WITH_...` 占位符；可复用第二步的兼容 API Key）和 `model`，保持 `minBalance: 0`。
+   - 构建沙箱镜像（仅首次需要）：
+     ```bash
+     docker build -t claude-sandbox:3 ./sandbox/image
+     ```
+     （国内拉取基础镜像慢时加 `--build-arg BASE_IMAGE=docker.m.daocloud.io/library/node:22-slim`）
+   - 开启沙箱总开关：
+     ```bash
+     npm run config -- --sandbox-mode true
+     ```
+
+---
+
+## 第五步：启动机器人与本机管理后台
+
+1. **启动微信 Bot**（务必清理 `CLAUDE_*` 和 `ORCA_*` 环境变量，并脱离当前短命命令窗口持续运行）：
+   - Windows：用独立窗口或后台运行 `启动机器人.bat`（或直接注册 `scripts/install-watchdog-task.ps1` 自动拉起）。
+   - macOS / Linux：用 `nohup` / `tmux` / `pm2` / `systemd` 常驻运行 `npm start`。
+2. **启动可视化管理后台**（仅监听 `127.0.0.1:8787`）：
    - 运行 `npm run admin`（Windows 也可运行 `admin\启动后台.bat`）。
-3. **验证上线（必须检查）**：
-   - 等待 5–15 秒，检查 `~/.weixin-claude-bot/telemetry/heartbeat.json` 是否存在且时间戳是最新、`accounts >= 1`、PID 存活。
-   - 检查 `http://127.0.0.1:8787/` 返回 HTTP 200。
-4. **可选（Windows 长期挂机推荐）**：询问用户是否需要顺手注册每 15 分钟无感巡检离线自动重启任务：
+3. **可选（Windows 推荐）**：询问是否顺手注册每 15 分钟无感巡检离线自动重启任务：
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\install-watchdog-task.ps1
    ```
 
 ---
 
-## 第六步（必做）：在微信 Bot 中向用户发送使用说明
+## 第六步（硬验收门禁 — 不通过不准汇报完工！）
 
-> **协议说明**：微信 iLink 协议要求用户先向机器人发一条消息，机器人拿到该会话的 `context_token` 后才能回复消息。
-> **本仓库已内置自动发送使用说明功能**（`src/usage-guide.ts`）：
-> - 任何新用户**第一次**给机器人发消息时，机器人会**自动**在微信里发送一份对应权限档位的纯文本使用说明（管理员会收到全功能版，含“添加用户”口令和管理后台地址；普通沙箱用户会收到极简安全版）。
-> - 如果首条消息只是打招呼（如“你好 / 在吗 / 测试”），机器人会直接发完整使用说明，不额外消耗模型额度。
-> - 以后任何时候发 **“使用说明”**、**“帮助”** 或 **“怎么用”**，都可以随时再看一遍。
+运行一键体检 + **真实 AI 对话实测** + **在线心跳与后台检查**：
 
-**AI 必须执行的验收动作**：
+- **全功能完整版（默认）必须通过**：
+  ```bash
+  npm run doctor:full
+  ```
+  （等价于 `npm run doctor -- --full --smoke --running`）
+- **仅当用户明确选择了单人无 Docker 版时，必须通过**：
+  ```bash
+  npm run doctor -- --smoke --running
+  ```
 
-1. 向用户发一句清晰指引：
-   > 安装已经全部完成，机器人和管理后台都已正常运行！
-   > 现在请你打开手机微信，给刚刚绑定的机器人发一句 **“你好”**（或 **“使用说明”**），机器人会立刻在微信聊天窗口里把完整的使用说明书发给你。发完告诉我一声，我帮你确认是否送达成功。
-2. 用户发送后，检查 `~/.weixin-claude-bot/usage-guide-state.json`：
-   - 确认 `sent["<主人的 userId>"]` 已经写入记录，表示使用说明已通过微信成功送达！
-3. 最后给用户一份简洁直观的完工汇总：
-   - 机器人运行状态（在线账号数、工作模式）
-   - 管理后台地址：`http://127.0.0.1:8787`
-   - 常用微信口令：**“使用说明”**（重看手册）、**“新对话”**（清空上下文）、**“添加用户”**（开启 Docker 沙箱后，在微信里直接发二维码拉新用户）
-   - 启动 / 停止方式与状态文件位置（`~/.weixin-claude-bot`）
+**要求**：命令必须返回 **退出码 0（0 个 ❌ fail）**，其中 `smoke_local`（以及完整版的 `smoke_sandbox`）都必须看到真实模型回复！如果有任何 ❌ 红灯，必须按提示修好并重启 Bot 后重跑，直到全绿灯。
+
+---
+
+## 第七步（微信端双验收）：发送使用说明 + 验证真实回复
+
+1. **协议说明**：微信 iLink 协议要求用户先发一条消息拿到 `context_token` 才能回复。本仓库已内置首次对话自动下发纯文本使用说明（`src/usage-guide.ts`），并根据 `sandboxMode` 自动匹配准确文案。
+2. 请向用户发送下面指引：
+   > 安装和电脑端真对话实测已经全部通过！现在请你打开手机微信，给机器人连续发两句话做最后确认：
+   > 1. 先发 **“你好”**（机器人会自动把完整纯文本使用说明发给你）；
+   > 2. 再发 **“1+1等于几，只回数字”**（确认真 AI 引擎在微信里回复正常）。
+3. 用户发完后，核对 `~/.weixin-claude-bot/usage-guide-state.json` 已写入主人的 `userId` 记录，再给出简洁完工总结：
+   - 当前模式（全功能 Docker 沙箱版 / 单人简化版）与在线状态
+   - 实际使用的 AI 引擎与模型
+   - 本机管理后台地址：`http://127.0.0.1:8787`
+   - 常用微信口令：**“使用说明”**（随时重看）、**“新对话”**（清空记忆）、**“添加用户”**（完整版可用）
+   - 日常自检命令：`npm run doctor`

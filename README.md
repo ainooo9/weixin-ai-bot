@@ -18,15 +18,17 @@
 不想自己敲命令？把下面整段话直接复制发给你常用的 AI 助手（**Claude Code / Antigravity / Cursor / Codex / OpenClaw** 等），它会自动帮你完成环境排查、下载安装、引导微信扫码、启动后台，并在微信 Bot 里自动把使用说明发给你：
 
 ```text
-请帮我安装并配置这个全功能微信 AI Bot：
+请帮我完整安装并验收这个全功能微信 AI Bot：
 https://github.com/ainooo9/weixin-ai-bot
 
-请严格先阅读仓库里的 AI-INSTALL.md 自动安装手册并按步骤执行：
-1. 自动检查我电脑的环境（Node.js、Git、Claude Code、Docker 等），帮我克隆仓库并安装依赖；
-2. 引导我用主微信扫码登录，自动写入安全的白名单和配置（绝不打印我的密钥或留空白名单）；
-3. 帮我启动微信 Bot 和本机管理后台（http://127.0.0.1:8787），确认心跳在线；
-4. 安装完成后，引导我在微信里给机器人发第一句“你好”，确认机器人已经在微信里把完整的使用说明发给我。
-全程用大白话告诉我需要点什么就行，不需要我手动敲命令。
+请严格先阅读仓库里的 AI-INSTALL.md（硬验收闭环版）并按步骤执行：
+1. 克隆仓库、npm install（已内置 Claude Agent SDK 引擎，不需要单独装全局 claude.exe），先跑一次 npm run doctor -- --full --json 查看缺什么；
+2. 帮我配好真实可用的 AI 密钥或本机已有引擎（支持 .env 填 Anthropic / DeepSeek / 智谱 / MiniMax / Kimi 等兼容 API Key，permissionMode 默认用 acceptEdits，不要用仅 Team 订阅可用的 auto）；
+3. 默认按「全功能完整版」安装（含 Docker 沙箱镜像构建与 sandbox/sandbox.config.json 配置，不要未经我同意就关闭 sandboxMode）；如果缺 Docker 或 API Key 请停下来直接告诉我要配合什么；
+4. 引导我用主微信扫码登录，写好安全白名单（绝不打印密钥、绝不留空白名单），启动机器人与管理后台（http://127.0.0.1:8787）；
+5. 必须跑通 npm run doctor:full（真实 AI 对话 + 沙箱 + 心跳 + 后台全绿灯、退出码 0）才允许告诉我装好了（如果我明确说不装 Docker 只要单人版，则必须跑通 npm run doctor -- --smoke --running）；
+6. 最后引导我在微信里先发“你好”确认自动收到使用说明，再发“1+1等于几，只回数字”确认真 AI 回复正常。
+全程用大白话告诉我需要点什么或提供什么就行，不用让我手动敲命令。
 ```
 
 > 专供 AI 读取执行的完整安装手册见：[AI-INSTALL.md](AI-INSTALL.md)
@@ -53,8 +55,8 @@ https://github.com/ainooo9/weixin-ai-bot
 | 依赖 | 最低版本 | 是否必需 | 说明 |
 |---|---|---|---|
 | **Node.js** | 18+（推荐 22） | 必需 | 运行 Bot 与管理后台 |
-| **Claude Code** | 最新版并登录 | 必需（本机直连模式） | `npm install -g @anthropic-ai/claude-code` |
-| **Docker Desktop / Docker Engine** | 任意稳定版 | 沙箱模式必需 | 为外部用户提供一户一容器隔离 |
+| **AI 密钥或登录态** | — | 必需 | `npm install` **已内置 Claude Code 引擎**（无需单独全局安装 `claude.exe`）；在 `.env` 填 Anthropic / DeepSeek 等兼容 API Key，或使用本机已有 Claude / Antigravity / Grok 即可 |
+| **Docker Desktop / Docker Engine** | 任意稳定版 | 多用户沙箱必需 | 为外部用户提供一户一容器隔离；开启后才允许微信内发“添加用户” |
 | **Python 3 + ffmpeg** | 3.10+ | 可选 | 文档文本提取（`openpyxl` / `python-docx` / `pypdf`）及本地离线语音转写（`faster-whisper`） |
 | **手机微信** | 任意版本 | 必需 | 扫码登录与收发消息 |
 
@@ -84,10 +86,16 @@ npm run login
 # 查看当前配置
 npm run config
 
-# 切换本机默认模型 / 权限模式 / 工作目录
+# 切换本机默认引擎 / 模型 / 权限模式 / 沙箱开关 / 工作目录
+npm run config -- --local-backend claude
 npm run config -- --model claude-sonnet-4-6
-npm run config -- --permission-mode auto
+npm run config -- --permission-mode acceptEdits
+npm run config -- --sandbox-mode true
 npm run config -- --cwd /path/to/your/workspace
+
+# 一键体检与真对话验收（推荐每次安装或改动后跑一遍）
+npm run doctor
+npm run doctor:full   # 完整版硬验收：含 Docker 沙箱 + 真模型回复 + 心跳与后台在线
 ```
 
 首次运行后会在 `~/.weixin-claude-bot/config.json` 生成配置文件。建议把自己的微信 ID（可在 `credentials.json` 的 `userId` 查看）加入 `allowedUsers` 和 `trustedUsers`，避免陌生人直接访问。
@@ -207,6 +215,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-watchdog-task.ps1
 │   ├── add-account.ts          # 附加账号扫码接入、写配置与自动重启
 │   ├── add-user.ts             # 微信内“添加用户”状态机与备注确认
 │   ├── usage-guide.ts          # 首次对话自动下发纯文本使用说明与口令重看
+│   ├── env.ts                  # 自动加载 .env 环境变量（零依赖）
 │   ├── config.ts               # CLI 配置工具
 │   ├── store.ts                # 本地状态持久化（默认 ~/.weixin-claude-bot）
 │   ├── media.ts                # 微信文件/图片/语音/视频加解密收发与 outbox 自动回传
@@ -234,6 +243,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-watchdog-task.ps1
 │   ├── scripts/seed-demo.mjs   # 演示数据生成器
 │   └── README.md
 ├── scripts/                    # 运维与媒体辅助脚本
+│   ├── doctor.ts               # 一键环境体检与真对话硬验收门禁（npm run doctor）
 │   ├── bot-watchdog.mjs        # 多账号离线巡检与自动重启守护
 │   ├── install-watchdog-task.ps1 / run-watchdog-hidden.vbs
 │   ├── stop-bot.mjs            # 按心跳 PID 精确停止 Bot

@@ -6,25 +6,81 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { fileURLToPath } from "node:url";
+import { loadDotEnvOnce } from "../env.js";
 import type { BotConfig, PermissionMode } from "../store.js";
 import type { Options } from "@anthropic-ai/claude-agent-sdk";
 import { normalizeUsage, type TokenUsage } from "../telemetry.js";
 
-// Windows 下 npm 全局安装的 claude 是个 .cmd 壳，SDK 不认；
-// 直接指向包内真正的可执行文件，可用 CLAUDE_CODE_PATH 覆盖。
-const DEFAULT_CLAUDE_PATH =
-  process.platform === "win32"
-    ? path.join(os.homedir(), "AppData", "Roaming", "npm", "node_modules",
-        "@anthropic-ai", "claude-code", "bin", "claude.exe")
-    : "claude";
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(HERE, "..", "..");
+const BUNDLED_SDK_CLI = path.join(
+  REPO_ROOT,
+  "node_modules",
+  "@anthropic-ai",
+  "claude-agent-sdk",
+  "cli.js",
+);
+
+/**
+ * 解析 Claude Code 可执行文件路径：
+ *   1. 若显式设置了 CLAUDE_CODE_PATH，优先使用；
+ *   2. 若 @anthropic-ai/claude-agent-sdk 自带的 cli.js 存在，返回 undefined，
+ *      让 SDK 直接用 Node 运行内置引擎（无需单独全局安装 claude.exe，跨平台最稳）；
+ *   3. 否则依次探测常见官方 native / npm 全局安装路径。
+ */
+export function resolveClaudeExecutable(opts?: {
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  homeDir?: string;
+  bundledCliPath?: string;
+  exists?: (p: string) => boolean;
+}): string | undefined {
+  const env = opts?.env ?? process.env;
+  const platform = opts?.platform ?? process.platform;
+  const homeDir = opts?.homeDir ?? os.homedir();
+  const bundledCliPath = opts?.bundledCliPath ?? BUNDLED_SDK_CLI;
+  const exists = opts?.exists ?? fs.existsSync;
+
+  const explicit = env.CLAUDE_CODE_PATH?.trim();
+  if (explicit) return explicit;
+
+  if (exists(bundledCliPath)) {
+    return undefined;
+  }
+
+  if (platform === "win32") {
+    const candidates = [
+      path.join(homeDir, ".local", "bin", "claude.exe"),
+      path.join(homeDir, "AppData", "Local", "Programs", "claude", "claude.exe"),
+      path.join(
+        homeDir,
+        "AppData",
+        "Roaming",
+        "npm",
+        "node_modules",
+        "@anthropic-ai",
+        "claude-code",
+        "bin",
+        "claude.exe",
+      ),
+    ];
+    for (const candidate of candidates) {
+      if (exists(candidate)) return candidate;
+    }
+    return undefined;
+  }
+
+  return "claude";
+}
 
 /**
  * Agent SDK 默认不读 ~/.claude/settings.json（settingSources 为空）。
- * 从桌面直接启动机器人时，进程环境里没有 ANTHROPIC_*，claude.exe 会报
- * "Not logged in"。这里只补齐 ANTHROPIC_* 和 API_TIMEOUT_MS，
+ * 这里先加载 .env，再补齐 ~/.claude/settings.json 里的 ANTHROPIC_* 和 API_TIMEOUT_MS，
  * 不加载用户设置里的 hooks / plugins，避免微信会话被本机规则拦截。
  */
 function ensureClaudeEnv(): void {
+  loadDotEnvOnce();
   try {
     const file = path.join(os.homedir(), ".claude", "settings.json");
     const raw = JSON.parse(fs.readFileSync(file, "utf8")) as { env?: unknown };
@@ -92,6 +148,8 @@ export async function askClaude(prompt: string, opts: ClaudeOptions): Promise<Cl
 
   for (let attempt = 1; ; attempt += 1) {
     const acc: Accumulator = { texts: [], toolCalls: {}, sawOutput: false };
+    let stderrTail = "";
+    const resolvedExe = resolveClaudeExecutable();
 
     try {
       const conversation = query({
@@ -103,7 +161,10 @@ export async function askClaude(prompt: string, opts: ClaudeOptions): Promise<Cl
           // Cast needed: SDK types haven't added "auto" and "dontAsk" yet,
           // but the runtime supports them.
           permissionMode: opts.permissionMode as Options["permissionMode"],
-          pathToClaudeCodeExecutable: process.env.CLAUDE_CODE_PATH || DEFAULT_CLAUDE_PATH,
+          ...(resolvedExe ? { pathToClaudeCodeExecutable: resolvedExe } : {}),
+          stderr: (chunk: string) => {
+            stderrTail = (stderrTail + chunk).slice(-1200);
+          },
           ...(opts.systemPrompt ? { appendSystemPrompt: opts.systemPrompt } : {}),
           ...(opts.sessionId ? { resume: opts.sessionId } : {}),
         },
@@ -142,8 +203,10 @@ export async function askClaude(prompt: string, opts: ClaudeOptions): Promise<Cl
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes("exited with code")) {
         // 错误文本可能进日志/遥测；对用户只保留通用提示。
-        // 这里仍去掉模型名，避免二次泄露。
-        const redacted = opts.model ? msg.split(opts.model).join("内部模型") : msg;
+        // 附带脱敏后的 stderr 尾部，便于 classifyFailure 准确识别 Not logged in / API key 等问题。
+        const tail = stderrTail.trim().replace(/\s+/g, " ").slice(-400);
+        const combined = tail ? `${msg} | stderr: ${tail}` : msg;
+        const redacted = opts.model ? combined.split(opts.model).join("内部模型") : combined;
         throw new Error(
           `Claude Code 进程异常退出${attempt > 1 ? "（已自动重试 1 次）" : ""}。` +
           `权限 "${opts.permissionMode}"。` +
