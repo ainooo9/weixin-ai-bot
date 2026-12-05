@@ -3,7 +3,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 
 rem 清掉从其他 Claude Code 会话继承的环境变量
-for /f "tokens=1 delims==" %%v in ('set CLAUDE_ 2^>nul') do set "%%v="
+for /f "tokens=1 delims==" %%v in ('set CLAUDE_ 2^>nul') do if /i not "%%v"=="CLAUDE_CODE_PATH" set "%%v="
 for /f "tokens=1 delims==" %%v in ('set ORCA_ 2^>nul') do set "%%v="
 
 echo ================================================

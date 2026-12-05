@@ -74,11 +74,10 @@ npm run doctor -- --full --json
    npm run login
    ```
 3. 如果终端二维码不好扫，把终端打印的 `https://liteapp.weixin.qq.com/...` 备用链接单独占一行发给用户。
-4. 扫码成功后，只读取 `~/.weixin-claude-bot/credentials.json` 里的 `userId` 和 `accountId`（**严禁打印 `botToken`**），并立刻写入 `~/.weixin-claude-bot/config.json`：
-   - `allowedUsers`: `["<主人的 userId>"]`
-   - `trustedUsers`: `["<主人的 userId>"]`
-   - `cwd`: 用户常用的工作目录（确保目录已存在）
-   - `multiTurn`: `true`
+4. 扫码成功后，只读取 `~/.weixin-claude-bot/credentials.json` 里的 `userId` 和 `accountId`（**严禁打印 `botToken`**），直接用命令行写入白名单与管理员（或写 `config.json`）：
+   ```bash
+   npm run config -- --allowed-users "<主人的 userId>" --trusted-users "<主人的 userId>" --cwd "<用户工作目录>" --multi-turn true
+   ```
 
 ---
 
@@ -96,7 +95,7 @@ npm run doctor -- --full --json
      ```bash
      docker build -t claude-sandbox:3 ./sandbox/image
      ```
-     （国内拉取基础镜像慢时加 `--build-arg BASE_IMAGE=docker.m.daocloud.io/library/node:22-slim`）
+     （国内拉取基础镜像慢时加 `--build-arg BASE_IMAGE=docker.m.daocloud.io/library/node:22-slim`，并可在 `.env` 中设置 `SANDBOX_PROXY_IMAGE=docker.m.daocloud.io/library/node:22-slim` 让网关容器也走同一镜像源）
    - 开启沙箱总开关：
      ```bash
      npm run config -- --sandbox-mode true
@@ -111,7 +110,7 @@ npm run doctor -- --full --json
    - macOS / Linux：用 `nohup` / `tmux` / `pm2` / `systemd` 常驻运行 `npm start`。
 2. **启动可视化管理后台**（仅监听 `127.0.0.1:8787`）：
    - 运行 `npm run admin`（Windows 也可运行 `admin\启动后台.bat`）。
-3. **可选（Windows 推荐）**：询问是否顺手注册每 15 分钟无感巡检离线自动重启任务：
+3. **可选（Windows 推荐，需以管理员身份运行 PowerShell）**：询问是否顺手注册每 15 分钟无感巡检离线自动重启任务：
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\install-watchdog-task.ps1
    ```

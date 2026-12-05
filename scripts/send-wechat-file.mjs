@@ -9,12 +9,15 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { loadDotEnvOnce } from "./load-dotenv.mjs";
 import {
   buildMediaItem,
   mediaTypeForName,
   sendMediaMessage,
   uploadMediaToCdn,
 } from "../dist/media.js";
+
+loadDotEnvOnce();
 
 const STATE_DIR =
   process.env.WEIXIN_CLAUDE_BOT_HOME ||

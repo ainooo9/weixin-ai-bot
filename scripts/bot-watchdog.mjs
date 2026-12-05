@@ -27,6 +27,9 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { loadDotEnvOnce } from "./load-dotenv.mjs";
+
+loadDotEnvOnce();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -663,7 +666,7 @@ function spawnBotHidden(botDir, stateDir) {
 
   const cleanEnv = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (/^(CLAUDE_|ORCA_)/i.test(k)) continue;
+    if ((/^CLAUDE_/i.test(k) && !/^CLAUDE_CODE_PATH$/i.test(k)) || /^ORCA_/i.test(k)) continue;
     cleanEnv[k] = v;
   }
   const defaultGrokHome = path.join(os.homedir(), ".grok");

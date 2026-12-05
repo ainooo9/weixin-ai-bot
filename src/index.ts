@@ -1175,7 +1175,9 @@ async function startAddUserFlow(
     const fd = fs.openSync(logPath, "a");
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const key of Object.keys(env)) {
-      if (key.startsWith("CLAUDE_") || key.startsWith("ORCA_")) delete env[key];
+      if ((key.startsWith("CLAUDE_") && key !== "CLAUDE_CODE_PATH") || key.startsWith("ORCA_")) {
+        delete env[key];
+      }
     }
 
     let child: ChildProcess | null = null;

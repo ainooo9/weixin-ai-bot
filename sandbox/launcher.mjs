@@ -23,16 +23,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkQuota, recordUsage, checkBalance } from "./quota.mjs";
+import { loadDotEnvOnce } from "../scripts/load-dotenv.mjs";
+
+loadDotEnvOnce();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = path.join(HERE, "sandbox.config.json");
 const USERS_DIR = path.join(HERE, "users");
 
-// 网络隔离：用户容器只接这张内网，模型请求走转发容器
+// 网络隔离：默认只接内部隔离网 agent-net；open 档位接可出公网的 agent-open-net，
+// 两种模式都统一经 agent-gateway 转发模型请求，真实 API Key 永不进入用户容器。
 const NETWORK_NAME = process.env.SANDBOX_NETWORK || "agent-net";
+const OPEN_NETWORK_NAME = process.env.SANDBOX_OPEN_NETWORK || "agent-open-net";
 const GATEWAY_NAME = "agent-gateway";
 const GATEWAY_SCRIPT = path.join(HERE, "gateway-proxy.mjs");
-const PROXY_IMAGE = "node:22-slim";
+const PROXY_IMAGE = process.env.SANDBOX_PROXY_IMAGE || "node:22-slim";
 
 /** 用户 ID 只允许字母数字下划线短横线，长度 1-32 */
 const USER_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
@@ -266,9 +271,13 @@ function ensureGateway(cfg) {
 
   const targetUrl = gatewayTargetUrl(cfg.baseUrl);
   const authToken = cfg.upstreamAuthToken || "";
+  // 对真实 token 做单向哈希截断：不泄露明文，且修改错误 Key 后能自动重建网关容器
+  const authHash = authToken
+    ? crypto.createHash("sha256").update(authToken).digest("hex").slice(0, 16)
+    : "";
   const sig = crypto
     .createHash("sha1")
-    .update(JSON.stringify({ v: 2, targetUrl, auth: !!authToken }))
+    .update(JSON.stringify({ v: 3, targetUrl, authHash, proxyImage: PROXY_IMAGE }))
     .digest("hex")
     .slice(0, 12);
 
@@ -401,15 +410,31 @@ export async function warmupSandbox(opts = {}) {
   };
 }
 
-/** 根据配额档位决定网络方式 */
+/** 确保可出公网的用户自定义桥接网络存在，并把 agent-gateway 接进去 */
+function ensureOpenNetwork() {
+  const inspectNet = spawnSync("docker", ["network", "inspect", OPEN_NETWORK_NAME], { windowsHide: true });
+  if (inspectNet.status !== 0) {
+    const created = spawnSync("docker", ["network", "create", OPEN_NETWORK_NAME], {
+      windowsHide: true,
+      encoding: "utf8",
+    });
+    if (created.status !== 0) {
+      throw new Error(`创建公网桥接网络 ${OPEN_NETWORK_NAME} 失败：${(created.stderr || "").trim()}`);
+    }
+  }
+  spawnSync("docker", ["network", "connect", OPEN_NETWORK_NAME, GATEWAY_NAME], { windowsHide: true });
+}
+
+/** 根据配额档位决定网络方式（gateway 与 open 均通过 agent-gateway 代填真密钥，避免 401 且不泄密） */
 function buildNetwork(mode, cfg) {
+  ensureGateway(cfg);
   if (mode === "open") {
+    ensureOpenNetwork();
     return {
-      networkArgs: ["--add-host", "host.docker.internal:host-gateway"],
-      baseUrl: cfg.baseUrl,
+      networkArgs: ["--network", OPEN_NETWORK_NAME, "--add-host", "host.docker.internal:host-gateway"],
+      baseUrl: `http://${GATEWAY_NAME}:3425`,
     };
   }
-  ensureGateway(cfg);
   return {
     networkArgs: ["--network", NETWORK_NAME],
     baseUrl: `http://${GATEWAY_NAME}:3425`,

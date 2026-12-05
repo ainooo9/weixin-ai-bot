@@ -18,7 +18,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { exec, execFileSync } from "node:child_process";
+import { exec, execFileSync, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import QRCode from "qrcode";
@@ -325,10 +325,42 @@ function startBotInOrca(): boolean {
 }
 
 function startBot(closeOldTerminals = true): void {
+  if (process.platform !== "win32") {
+    const logDir = path.join(STATE_DIR, "logs");
+    fs.mkdirSync(logDir, { recursive: true });
+    const logPath = path.join(logDir, "bot.log");
+    const env: NodeJS.ProcessEnv = {};
+    for (const [k, v] of Object.entries(process.env)) {
+      if (v === undefined) continue;
+      if ((k.startsWith("CLAUDE_") && k !== "CLAUDE_CODE_PATH") || k.startsWith("ORCA_")) continue;
+      env[k] = v;
+    }
+    const fd = fs.openSync(logPath, "a");
+    try {
+      const child = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], {
+        cwd: REPO_ROOT,
+        env,
+        detached: true,
+        stdio: ["ignore", fd, fd],
+      });
+      child.unref();
+    } finally {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        /* ignore */
+      }
+    }
+    console.log(`  已在后台重新启动机器人（日志：${logPath}）。`);
+    return;
+  }
+
   if (!fs.existsSync(START_BAT)) throw new Error(`找不到启动脚本: ${START_BAT}`);
   if (closeOldTerminals) closeOrcaBotTerminals();
   if (startBotInOrca()) return;
-  console.warn("  ⚠️ 未能在 Orca 中打开终端，改用普通窗口启动（请检查 Orca 是否在运行）。");
+  if (fs.existsSync(ORCA_CLI)) {
+    console.warn("  ⚠️ 未能在 Orca 中打开终端，改用普通窗口启动。");
+  }
   const quoted = START_BAT.replace(/'/g, "''");
   execFileSync(
     "powershell",

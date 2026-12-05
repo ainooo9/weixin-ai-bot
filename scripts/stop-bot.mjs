@@ -14,6 +14,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { loadDotEnvOnce } from "./load-dotenv.mjs";
+
+loadDotEnvOnce();
 
 const stateDir =
   process.env.WEIXIN_CLAUDE_BOT_HOME ||

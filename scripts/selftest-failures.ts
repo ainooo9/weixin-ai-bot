@@ -22,7 +22,9 @@ const SANDBOX_DIR = process.env.SANDBOX_DIR || path.resolve(HERE, "..", "sandbox
 
 // 从 Claude Code 会话里带进来的变量会干扰 claude.exe，先清掉
 for (const key of Object.keys(process.env)) {
-  if (key.startsWith("CLAUDE_") || key.startsWith("ORCA_")) delete process.env[key];
+  if ((key.startsWith("CLAUDE_") && key !== "CLAUDE_CODE_PATH") || key.startsWith("ORCA_")) {
+    delete process.env[key];
+  }
 }
 
 let passed = 0;

@@ -8,6 +8,9 @@
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadDotEnvOnce } from "../../scripts/load-dotenv.mjs";
+
+loadDotEnvOnce();
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..");

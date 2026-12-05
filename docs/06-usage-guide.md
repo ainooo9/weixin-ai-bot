@@ -86,7 +86,7 @@ npm start
 Base URL: https://ilinkai.weixin.qq.com
 模型: claude-sonnet-4-6
 最大轮次: 10
-工作目录: /Users/greentrain/Github/weixin-claude-bot
+工作目录: ~/Github/weixin-claude-bot
 等待消息中...
 ```
 

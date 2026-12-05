@@ -654,7 +654,7 @@ async function runSmokeTests(
   // 清理嵌套环境变量，模拟真实启动环境
   const savedEnv: Record<string, string | undefined> = {};
   for (const k of Object.keys(process.env)) {
-    if (k.startsWith("CLAUDE_") || k.startsWith("ORCA_")) {
+    if ((k.startsWith("CLAUDE_") && k !== "CLAUDE_CODE_PATH") || k.startsWith("ORCA_")) {
       savedEnv[k] = process.env[k];
       delete process.env[k];
     }

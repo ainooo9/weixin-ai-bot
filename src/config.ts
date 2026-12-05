@@ -11,6 +11,8 @@
  *   npm run config -- --multi-turn true             # Enable multi-turn conversations
  *   npm run config -- --sandbox-mode true           # Enable/disable Docker multi-user sandbox
  *   npm run config -- --local-backend claude        # Set default local backend (claude/antigravity/grok)
+ *   npm run config -- --allowed-users id1,id2       # Set allowed WeChat user IDs (comma-separated)
+ *   npm run config -- --trusted-users id1           # Set trusted admin WeChat user IDs (comma-separated)
  */
 import { loadConfig, saveConfig, type LocalBackend, type PermissionMode } from "./store.js";
 
@@ -35,9 +37,9 @@ const MODEL_ALIASES: { alias: string; desc: string }[] = [
 ];
 
 const PERMISSION_MODES: { mode: PermissionMode; desc: string }[] = [
-  { mode: "auto",              desc: "后台分类器检查每个操作（推荐，需 Team plan + Sonnet/Opus 4.6）" },
-  { mode: "bypassPermissions", desc: "跳过所有检查（仅限隔离环境）" },
-  { mode: "acceptEdits",       desc: "自动批准文件编辑，命令需确认" },
+  { mode: "acceptEdits",       desc: "通用推荐：自动批准文件编辑，兼容普通账号与第三方兼容 API" },
+  { mode: "bypassPermissions", desc: "跳过所有检查（自动执行命令，适合全托管或容器隔离环境）" },
+  { mode: "auto",              desc: "后台分类器检查每个操作（仅限 Claude Team/Enterprise 订阅）" },
   { mode: "plan",              desc: "只读模式，不执行修改" },
   { mode: "default",           desc: "每次操作都需确认（不适合 Bot）" },
   { mode: "dontAsk",           desc: "仅允许预设白名单工具" },
@@ -57,6 +59,8 @@ function printConfig() {
   console.log(`工作目录 (--cwd):               ${config.cwd}`);
   console.log(`系统提示 (--system-prompt):     ${config.systemPrompt || "(无)"}`);
   console.log(`多轮对话 (--multi-turn):        ${config.multiTurn ? "开启" : "关闭"}`);
+  console.log(`白名单 (--allowed-users):       ${config.allowedUsers?.length ? config.allowedUsers.join(", ") : "(空 — 危险，请尽快设置)"}`);
+  console.log(`管理员 (--trusted-users):       ${config.trustedUsers?.length ? config.trustedUsers.join(", ") : "(无)"}`);
   console.log(`\n可用模型: ${KNOWN_MODELS.join(", ")}`);
   console.log("\n模型别名（Claude Code 子进程解析）:");
   for (const { alias, desc } of MODEL_ALIASES) {
@@ -150,6 +154,23 @@ function main() {
         i++;
         hasChanges = true;
         break;
+      case "--allowed-users": {
+        if (!next) { console.error("--allowed-users 需要参数（逗号分隔的微信 userId）"); process.exit(1); }
+        const list = next.split(",").map((s) => s.trim()).filter(Boolean);
+        if (list.length === 0) { console.error("--allowed-users 不能为空列表"); process.exit(1); }
+        updates.allowedUsers = [...new Set(list)];
+        i++;
+        hasChanges = true;
+        break;
+      }
+      case "--trusted-users": {
+        if (!next) { console.error("--trusted-users 需要参数（逗号分隔的微信 userId）"); process.exit(1); }
+        const list = next.split(",").map((s) => s.trim()).filter(Boolean);
+        updates.trustedUsers = [...new Set(list)];
+        i++;
+        hasChanges = true;
+        break;
+      }
       default:
         console.error(`未知参数: ${arg}`);
         process.exit(1);
