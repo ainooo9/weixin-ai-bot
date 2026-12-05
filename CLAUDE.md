@@ -1,0 +1,18 @@
+# Claude Code 自动入口指引
+
+本仓库是**全功能多用户隔离微信 AI Bot**（基于腾讯 iLink 协议，支持单进程多微信账号、Docker 一户一容器隔离沙箱与本机可视化管理后台 `http://127.0.0.1:8787`）。
+
+> **强制要求**：在执行任何安装、升级、修复、配置或启动命令之前，**必须先完整阅读并严格遵循根目录的 [AI-INSTALL.md](AI-INSTALL.md)**（通用入口说明同步见 [AGENTS.md](AGENTS.md)）。
+
+## 关键摘要（完整步骤与命令以 `AI-INSTALL.md` 为准）
+
+1. **动手前先解释**：先用大白话向用户说明项目用途、会自动装哪些东西，以及整个过程只需用户配合的 3 件事（AI 密钥或已有登录态、手机微信扫码、Docker Desktop）。
+2. **新装与旧版修复共用流程**：若用户电脑已有旧目录或半成品安装，按 `AI-INSTALL.md` 第一步的「情况 B：旧版升级与修复」执行（先停旧进程再拉代码、装依赖、跑体检），保留原有配置与登录态。
+3. **核心防坑约定**：
+   - `npm install` 已内置 Claude Agent SDK 完整引擎，**无需**单独全局安装 `claude.exe`。
+   - `permissionMode` 默认设为 `acceptEdits`，**不要**设为 `auto`（仅 Claude Team/Enterprise 订阅可用）。
+   - 默认按**全功能 Docker 沙箱版**安装；未经用户明确同意，禁止关闭 `sandboxMode`。
+4. **硬验收与安全红线**：
+   - 必须通过 `npm run doctor:full`（退出码 `0`）或用户明确选择单人版后的 `npm run doctor -- --smoke --running`，再完成微信端双验收，否则禁止汇报完工。
+   - 启动 Bot 前务必清理继承的 `CLAUDE_*` 和 `ORCA_*` 环境变量（保留手动指定的 `CLAUDE_CODE_PATH`）。
+   - 严禁在聊天或日志中打印任何 Token / API Key；`allowedUsers` 禁止留空数组；只有主人自己的 `userId` 可写入 `trustedUsers`。

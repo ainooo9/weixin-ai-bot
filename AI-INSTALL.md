@@ -11,16 +11,39 @@
 
 ---
 
+## 执行前先读：动手前用大白话给用户讲清 3 件事
+
+用户的安装提示词通常只有两三句话，**不需要用户在提示词里背命令**。你读完本手册后，在敲第一条安装命令之前，先用 5–8 句直观的大白话向用户交代清楚以下 3 件事，然后直接开始执行（只在需要用户配合时停下来）：
+
+1. **准备帮你搭什么**
+   - 在你的电脑上部署一个**全功能多用户隔离微信 AI 机器人** + **本机可视化管理后台**（`http://127.0.0.1:8787`，仅自己电脑能打开）。
+   - 主人微信直连本机 AI 引擎；朋友或同事扫码接入后自动进入独立 Docker 隔离沙箱（每人独立 `/work` 空间，看不到宿主机文件，也拿不到真实 API Key）。
+   - 新用户首次发消息会自动收到纯文本使用说明（按权限档位自动匹配文案）。
+2. **会搭建哪些环境（自带 / 必需 / 可选）**
+   - **仓库自动装好**：Bot 核心程序、管理后台、**内置 Claude Code 引擎**（`@anthropic-ai/claude-agent-sdk` 的 `cli.js`，无需另装全局 `claude.exe`）、使用说明自动下发、离线自动重启巡检脚本。
+   - **电脑必需环境**：`Node.js 18+`（推荐 22）、`Git`；完整多人版还需要 **Docker Desktop / Docker Engine**（用来构建 `claude-sandbox:3` 隔离容器镜像）。
+   - **可选扩展（默认关闭，不装不影响核心功能）**：Python 3 + `ffmpeg` / `faster-whisper`（文档文本提取与离线语音转文字）、个人知识库路径提示、本机微信聊天记录只读查询、抖音评论导出 Excel（详见 `.env.example`）。
+3. **全程只需要你配合哪 3 件事**
+   - 提供一个可用的 **AI 密钥**（Anthropic 官方，或 DeepSeek / 智谱 / MiniMax / Kimi 等兼容 API Key），或确认复用本机已登录的 Claude / Antigravity / Grok；
+   - 用**主管理员手机微信**扫一次登录二维码并点确认；
+   - 确认安装并启动 **Docker Desktop**（默认完整版支持微信内发“添加用户”；若明确只要自己单人使用，回复确认即可切换单人版）。
+
+---
+
 ## 安全红线（全程必须遵守）
 
 1. **绝不打印或外传密钥**：严禁在聊天回复、日志或公开位置输出 `credentials.json` 中的 `botToken`、`accounts.json`、`.env` 或 `sandbox.config.json` 里的任何 API Key。
 2. **绝不留空白名单**：`~/.weixin-claude-bot/config.json` 中必须把主人的 `userId` 写入 `allowedUsers`，禁止留空数组（空数组等于所有人可用）。
 3. **只信任主人自己**：只有主人自己的 `userId` 才能放进 `trustedUsers`；其他外部用户一律走 Docker 隔离沙箱（`sandboxMode: true`）。
-4. **清除嵌套环境变量**：启动机器人前必须清理 `CLAUDE_*` 和 `ORCA_*` 继承变量，避免子进程误认父会话卡死。
+4. **清除嵌套环境变量**：启动机器人前必须清理 `CLAUDE_*` 和 `ORCA_*` 继承变量（保留显式指定的 `CLAUDE_CODE_PATH`），避免子进程误认父会话卡死。
 
 ---
 
-## 第一步：克隆仓库、安装依赖并先跑一次体检
+## 第一步：获取最新代码、安装依赖并先跑一次体检
+
+先判断用户电脑里是否已有本仓库目录，**自动走对应分支**：
+
+### 情况 A：全新安装（本地还没有仓库目录）
 
 ```bash
 git clone https://github.com/ainooo9/weixin-ai-bot.git
@@ -29,7 +52,20 @@ npm install
 npm run doctor -- --full --json
 ```
 
-直接读取体检 JSON，你就知道这台电脑缺哪几项（缺什么补什么，不要盲猜）：
+### 情况 B：旧版升级或半成品修复（本地已有仓库目录）
+
+不要删除用户的 `.env`、`sandbox/sandbox.config.json` 或 `~/.weixin-claude-bot/` 里的已有配置和登录态。进入原仓库目录依次执行：
+
+```bash
+npm run stop
+git pull
+npm install
+npm run doctor -- --full --json
+```
+
+> 若用户本地之前手动改过跟踪文件导致 `git pull` 冲突，先用大白话说明差异并备份/暂存（`git stash`）后再拉取，切勿覆盖丢失用户的密钥文件。
+
+直接读取体检 JSON，你就知道这台电脑缺哪几项（**已绿灯的项直接保留，缺什么补什么，不要盲猜**）：
 - **Node.js**：必须 `v18+`（推荐 `v22`）。
 - **AI 引擎**：`npm install` 已自带 Claude Agent SDK 内置引擎（`node_modules/@anthropic-ai/claude-agent-sdk/cli.js`），**无需**再全局装 `claude.exe`；同时也会自动检测本机是否已有 `antigravity (agy)` 或 `grok`。
 - **Docker**：默认完整版必需；如未安装或未启动，提示用户先打开/安装 Docker Desktop（见第四步）。

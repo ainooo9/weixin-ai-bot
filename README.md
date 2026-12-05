@@ -13,25 +13,18 @@
 
 ---
 
-## 最省事的装法：直接把下面这段话发给你的 AI
+## 最省事的装法：把下面这几句话发给你的 AI
 
-不想自己敲命令？把下面整段话直接复制发给你常用的 AI 助手（**Claude Code / Antigravity / Cursor / Codex / OpenClaw** 等），它会自动帮你完成环境排查、下载安装、引导微信扫码、启动后台，并在微信 Bot 里自动把使用说明发给你：
+不想自己敲命令？把下面这段短提示词复制发给你常用的 AI 助手（**Claude Code / Antigravity / Cursor / Codex / Grok / OpenClaw** 等）即可——不管是全新安装还是升级修复旧版，它都会自己去读仓库手册完成全套搭建与验收：
 
 ```text
-请帮我完整安装并验收这个全功能微信 AI Bot：
+请帮我安装并配置这个微信 AI Bot（如果我电脑里已有旧版，请直接升级修好）：
 https://github.com/ainooo9/weixin-ai-bot
 
-请严格先阅读仓库里的 AI-INSTALL.md（硬验收闭环版）并按步骤执行：
-1. 克隆仓库、npm install（已内置 Claude Agent SDK 引擎，不需要单独装全局 claude.exe），先跑一次 npm run doctor -- --full --json 查看缺什么；
-2. 帮我配好真实可用的 AI 密钥或本机已有引擎（支持 .env 填 Anthropic / DeepSeek / 智谱 / MiniMax / Kimi 等兼容 API Key，permissionMode 默认用 acceptEdits，不要用仅 Team 订阅可用的 auto）；
-3. 默认按「全功能完整版」安装（含 Docker 沙箱镜像构建与 sandbox/sandbox.config.json 配置，不要未经我同意就关闭 sandboxMode）；如果缺 Docker 或 API Key 请停下来直接告诉我要配合什么；
-4. 引导我用主微信扫码登录，写好安全白名单（绝不打印密钥、绝不留空白名单），启动机器人与管理后台（http://127.0.0.1:8787）；
-5. 必须跑通 npm run doctor:full（真实 AI 对话 + 沙箱 + 心跳 + 后台全绿灯、退出码 0）才允许告诉我装好了（如果我明确说不装 Docker 只要单人版，则必须跑通 npm run doctor -- --smoke --running）；
-6. 最后引导我在微信里先发“你好”确认自动收到使用说明，再发“1+1等于几，只回数字”确认真 AI 回复正常。
-全程用大白话告诉我需要点什么或提供什么就行，不用让我手动敲命令。
+动手前先完整阅读仓库里的 AI-INSTALL.md，先用大白话告诉我准备做什么和需要我配合什么，再按手册完成全部环境搭建、配置和验收。全程不用让我手动敲命令，需要我提供密钥、扫码或确认时再叫我。
 ```
 
-> 专供 AI 读取执行的完整安装手册见：[AI-INSTALL.md](AI-INSTALL.md)
+> 所有具体命令、环境说明、升级分支、安全红线与硬验收标准都已内置在仓库的 [AI-INSTALL.md](AI-INSTALL.md) 中，并配有主流 AI 自动发现入口（[AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) / [GEMINI.md](GEMINI.md)），无需把长篇指令塞进提示词。
 
 ---
 
@@ -252,7 +245,10 @@ powershell -ExecutionPolicy Bypass -File scripts\install-watchdog-task.ps1
 │   ├── douyin-comments.py      # 可选：抖音评论并行抓取导出 Excel
 │   └── send-wechat-file.mjs    # 命令行主动给指定微信用户发文件
 ├── docs/                       # 协议教学、架构设计与运维指南
-├── AI-INSTALL.md               # 专供用户 AI 助手读取执行的一键自动安装手册
+├── AGENTS.md                   # 通用 AI 助手自动发现入口（Codex / Cursor / Grok 等）
+├── CLAUDE.md                   # Claude Code 自动发现入口
+├── GEMINI.md                   # Antigravity / Gemini CLI 自动发现入口
+├── AI-INSTALL.md               # 专供用户 AI 助手读取执行的自动安装与升级验收手册
 ├── .env.example                # 环境变量配置示例
 ├── LICENSE                     # MIT License
 └── package.json
