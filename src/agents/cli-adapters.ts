@@ -12,12 +12,56 @@
  *   - 自动清理继承的 CLAUDE_*（保留 CLAUDE_CODE_PATH）与 ORCA_* 嵌套环境变量；
  *   - 超时后在 Windows 上使用 taskkill /T /F 结束整个进程树，不留孤儿进程。
  */
-import { execFile, spawn } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ClaudeOptions, ClaudeResponse } from "../claude/handler.js";
 import { normalizeUsage, type TokenUsage } from "../telemetry.js";
+import { resolveSimpleCli } from "./detect.js";
+
+const CLAUDE_ALIAS_RE = /^(?:claude-|sonnet(?:\[|$)|opus(?:\[|$)|haiku(?:\[|$)|opusplan$)/i;
+
+function pickCliModel(optModel: string | undefined, envModel: string | undefined): string {
+  const m = (optModel || "").trim();
+  if (m && !CLAUDE_ALIAS_RE.test(m)) return m;
+  return (envModel || "").trim();
+}
+
+/** Windows 上将 PATH 中的命令名解析为完整路径，用于识别 npm `.cmd` shim。 */
+function locateCommandOnWin(cmd: string): string | null {
+  if (path.isAbsolute(cmd) || cmd.includes("\\") || cmd.includes("/")) {
+    return fs.existsSync(cmd) ? cmd : null;
+  }
+  try {
+    const res = spawnSync("where.exe", [cmd], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 3000,
+    });
+    if (res.status !== 0 || !res.stdout) return null;
+    const first = res.stdout.split(/\r?\n/).map((s) => s.trim()).find(Boolean);
+    return first && fs.existsSync(first) ? first : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 解析标准 npm `.cmd` shim 指向的实际 `.js` / `.mjs` / `.cjs` 入口文件，
+ * 直接用 Node 执行，彻底绕开 `cmd.exe` 的引号剥离与特殊字符注入风险。
+ */
+export function resolveNpmCmdShimTarget(cmdFilePath: string): string | null {
+  try {
+    const raw = fs.readFileSync(cmdFilePath, "utf8");
+    const match = /"%dp0%\\([^"\r\n]+\.(?:m?js|cjs))"/i.exec(raw);
+    if (!match) return null;
+    const target = path.resolve(path.dirname(cmdFilePath), match[1]);
+    return fs.existsSync(target) ? target : null;
+  } catch {
+    return null;
+  }
+}
 
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -27,12 +71,16 @@ export type GenericCliOptions = ClaudeOptions & {
   timeoutMs?: number;
 };
 
-/** 构建干净的子进程环境变量（剥离嵌套会话变量，保留 CLAUDE_CODE_PATH）。 */
+/** 构建干净的子进程环境变量（剥离嵌套会话变量含 CLAUDECODE，保留 CLAUDE_CODE_PATH）。 */
 export function buildCleanChildEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(baseEnv)) {
     if (v === undefined) continue;
-    if ((k.startsWith("CLAUDE_") && k !== "CLAUDE_CODE_PATH") || k.startsWith("ORCA_")) {
+    if (
+      k === "CLAUDECODE" ||
+      (k.startsWith("CLAUDE_") && k !== "CLAUDE_CODE_PATH") ||
+      k.startsWith("ORCA_")
+    ) {
       continue;
     }
     out[k] = v;
@@ -252,7 +300,12 @@ export function parseGenericJsonReply(stdout: string): {
     }
   }
   if (parts.length > 0) {
-    return { text: parts[parts.length - 1], sessionId, usage };
+    // 若输出为多段流式 text 片段（如 OpenCode JSONL），按顺序拼接；若包含整段 result/response 则取最后一条完整回复
+    const combined =
+      parts.length > 1 && trimmed.includes('"part"')
+        ? parts.join("")
+        : parts[parts.length - 1];
+    return { text: combined.trim(), sessionId, usage };
   }
 
   return { text: trimmed, sessionId, usage };
@@ -283,8 +336,29 @@ function runSubprocess(params: {
     const start = Date.now();
     const isWinCmd =
       process.platform === "win32" && /\.(?:cmd|bat)$/i.test(params.command.trim());
-    const spawnCmd = isWinCmd ? process.env.ComSpec || "cmd.exe" : params.command;
-    const spawnArgs = isWinCmd ? ["/d", "/s", "/c", params.command, ...params.args] : params.args;
+    let spawnCmd = params.command;
+    let spawnArgs = params.args;
+    if (isWinCmd) {
+      const fullCmd = locateCommandOnWin(params.command.trim());
+      const jsTarget = fullCmd ? resolveNpmCmdShimTarget(fullCmd) : null;
+      if (jsTarget) {
+        spawnCmd = process.execPath;
+        spawnArgs = [jsTarget, ...params.args];
+      } else {
+        // 非 npm Node shim 时检查参数中是否含有 cmd.exe 元字符，拒绝高危命令注入
+        const unsafe = params.args.find((a) => /[&|<>^%\r\n]/.test(a));
+        if (unsafe !== undefined) {
+          reject(
+            new Error(
+              `${params.label}安全拦截：Windows .cmd/.bat 不允许在命令行参数中传递特殊字符，请改用 stdin 或 {prompt_file} 传递用户消息`,
+            ),
+          );
+          return;
+        }
+        spawnCmd = process.env.ComSpec || "cmd.exe";
+        spawnArgs = ["/d", "/s", "/c", fullCmd || params.command, ...params.args];
+      }
+    }
 
     const child = spawn(spawnCmd, spawnArgs, {
       cwd: fs.existsSync(params.cwd) ? params.cwd : process.cwd(),
@@ -347,10 +421,13 @@ function makeCliError(label: string, exitCode: number, stderr: string, stdout: s
 
 /** 1. OpenAI Codex CLI (`codex exec`) */
 export async function askCodex(prompt: string, opts: GenericCliOptions): Promise<ClaudeResponse> {
-  const exe =
-    process.env.CODEX_CLI_PATH?.trim() ||
-    (process.platform === "win32" ? "codex.cmd" : "codex");
-  const model = (opts.model || process.env.CODEX_MODEL || "").trim();
+  const isWin = process.platform === "win32";
+  const probe = resolveSimpleCli(
+    process.env.CODEX_CLI_PATH,
+    isWin ? ["codex.cmd", "codex.exe", "codex"] : ["codex"],
+  );
+  const exe = probe.exe || (isWin ? "codex.cmd" : "codex");
+  const model = pickCliModel(opts.model, process.env.CODEX_MODEL);
   const fullPrompt = composePromptWithSystem(prompt, opts.systemPrompt, opts.sessionId);
 
   const args = ["exec"];
@@ -364,7 +441,7 @@ export async function askCodex(prompt: string, opts: GenericCliOptions): Promise
       args.push("--full-auto");
     }
   }
-  if (model && !/^claude-/i.test(model)) {
+  if (model) {
     args.push("-m", model);
   }
   // 从 stdin 读入 prompt，避免 Windows 32KB 命令行上限与特殊字符问题
@@ -378,10 +455,10 @@ export async function askCodex(prompt: string, opts: GenericCliOptions): Promise
     timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     label: "Codex CLI",
   });
-  const parsed = parseCodexJsonl(res.stdout);
-  if (res.exitCode !== 0 && !parsed.text) {
+  if (res.exitCode !== 0) {
     throw makeCliError("Codex CLI", res.exitCode, res.stderr, res.stdout);
   }
+  const parsed = parseCodexJsonl(res.stdout);
   return {
     text: parsed.text || "（Codex 未返回文本内容）",
     durationMs: res.durationMs,
@@ -392,17 +469,20 @@ export async function askCodex(prompt: string, opts: GenericCliOptions): Promise
 
 /** 2. Google Gemini CLI (`gemini`) */
 export async function askGeminiCli(prompt: string, opts: GenericCliOptions): Promise<ClaudeResponse> {
-  const exe =
-    process.env.GEMINI_CLI_PATH?.trim() ||
-    (process.platform === "win32" ? "gemini.cmd" : "gemini");
-  const model = (opts.model || process.env.GEMINI_MODEL || "").trim();
+  const isWin = process.platform === "win32";
+  const probe = resolveSimpleCli(
+    process.env.GEMINI_CLI_PATH,
+    isWin ? ["gemini.cmd", "gemini.exe", "gemini"] : ["gemini"],
+  );
+  const exe = probe.exe || (isWin ? "gemini.cmd" : "gemini");
+  const model = pickCliModel(opts.model, process.env.GEMINI_MODEL);
   const fullPrompt = composePromptWithSystem(prompt, opts.systemPrompt, opts.sessionId);
 
   const args = ["--output-format", "json"];
   if (opts.sessionId?.trim()) {
     args.push("-r", opts.sessionId.trim());
   }
-  if (model && !/^claude-/i.test(model)) {
+  if (model) {
     args.push("-m", model);
   }
   if (!opts.sandbox && opts.permissionMode === "bypassPermissions") {
@@ -420,10 +500,10 @@ export async function askGeminiCli(prompt: string, opts: GenericCliOptions): Pro
     timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     label: "Gemini CLI",
   });
-  const parsed = parseGenericJsonReply(res.stdout);
-  if (res.exitCode !== 0 && !parsed.text) {
+  if (res.exitCode !== 0) {
     throw makeCliError("Gemini CLI", res.exitCode, res.stderr, res.stdout);
   }
+  const parsed = parseGenericJsonReply(res.stdout);
   return {
     text: parsed.text || "（Gemini CLI 未返回文本内容）",
     durationMs: res.durationMs,
@@ -434,10 +514,13 @@ export async function askGeminiCli(prompt: string, opts: GenericCliOptions): Pro
 
 /** 3. OpenCode CLI (`opencode run`) */
 export async function askOpenCode(prompt: string, opts: GenericCliOptions): Promise<ClaudeResponse> {
-  const exe =
-    process.env.OPENCODE_CLI_PATH?.trim() ||
-    (process.platform === "win32" ? "opencode.exe" : "opencode");
-  const model = (opts.model || process.env.OPENCODE_MODEL || "").trim();
+  const isWin = process.platform === "win32";
+  const probe = resolveSimpleCli(
+    process.env.OPENCODE_CLI_PATH,
+    isWin ? ["opencode.exe", "opencode.cmd", "opencode"] : ["opencode"],
+  );
+  const exe = probe.exe || (isWin ? "opencode.exe" : "opencode");
+  const model = pickCliModel(opts.model, process.env.OPENCODE_MODEL);
   const fullPrompt = composePromptWithSystem(prompt, opts.systemPrompt, opts.sessionId);
 
   const args = ["run", "--format", "json"];
@@ -456,10 +539,10 @@ export async function askOpenCode(prompt: string, opts: GenericCliOptions): Prom
     timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     label: "OpenCode CLI",
   });
-  const parsed = parseGenericJsonReply(res.stdout);
-  if (res.exitCode !== 0 && !parsed.text) {
+  if (res.exitCode !== 0) {
     throw makeCliError("OpenCode CLI", res.exitCode, res.stderr, res.stdout);
   }
+  const parsed = parseGenericJsonReply(res.stdout);
   return {
     text: parsed.text || "（OpenCode 未返回文本内容）",
     durationMs: res.durationMs,
@@ -470,14 +553,18 @@ export async function askOpenCode(prompt: string, opts: GenericCliOptions): Prom
 
 /** 4. Hermes Agent CLI (`hermes chat -q`) */
 export async function askHermes(prompt: string, opts: GenericCliOptions): Promise<ClaudeResponse> {
-  const exe =
-    process.env.HERMES_CLI_PATH?.trim() ||
-    (process.platform === "win32" ? "hermes.exe" : "hermes");
-  const model = (opts.model || process.env.HERMES_MODEL || "").trim();
-  const fullPrompt = composePromptWithSystem(prompt, opts.systemPrompt, opts.sessionId);
+  const isWin = process.platform === "win32";
+  const probe = resolveSimpleCli(
+    process.env.HERMES_CLI_PATH,
+    isWin ? ["hermes.exe", "hermes.cmd", "hermes"] : ["hermes"],
+  );
+  const exe = probe.exe || (isWin ? "hermes.exe" : "hermes");
+  const model = pickCliModel(opts.model, process.env.HERMES_MODEL);
+  // hermes -q 为单次调用，每轮均保留系统指令
+  const fullPrompt = composePromptWithSystem(prompt, opts.systemPrompt, undefined);
 
   const args = ["chat", "-q", fullPrompt.slice(0, 22_000)];
-  if (model && !/^claude-/i.test(model)) {
+  if (model) {
     args.push("--model", model);
   }
 
@@ -488,10 +575,10 @@ export async function askHermes(prompt: string, opts: GenericCliOptions): Promis
     timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     label: "Hermes CLI",
   });
-  const parsed = parseGenericJsonReply(res.stdout);
-  if (res.exitCode !== 0 && !parsed.text) {
+  if (res.exitCode !== 0) {
     throw makeCliError("Hermes CLI", res.exitCode, res.stderr, res.stdout);
   }
+  const parsed = parseGenericJsonReply(res.stdout);
   return {
     text: parsed.text || "（Hermes 未返回文本内容）",
     durationMs: res.durationMs,
@@ -502,17 +589,20 @@ export async function askHermes(prompt: string, opts: GenericCliOptions): Promis
 
 /** 5. Cursor Agent CLI (`cursor-agent -p`) */
 export async function askCursorAgent(prompt: string, opts: GenericCliOptions): Promise<ClaudeResponse> {
-  const exe =
-    process.env.CURSOR_CLI_PATH?.trim() ||
-    (process.platform === "win32" ? "cursor-agent.cmd" : "cursor-agent");
-  const model = (opts.model || process.env.CURSOR_MODEL || "").trim();
+  const isWin = process.platform === "win32";
+  const probe = resolveSimpleCli(
+    process.env.CURSOR_CLI_PATH,
+    isWin ? ["cursor-agent.cmd", "cursor-agent.exe", "cursor-agent"] : ["cursor-agent"],
+  );
+  const exe = probe.exe || (isWin ? "cursor-agent.cmd" : "cursor-agent");
+  const model = pickCliModel(opts.model, process.env.CURSOR_MODEL);
   const fullPrompt = composePromptWithSystem(prompt, opts.systemPrompt, opts.sessionId);
 
   const args = ["--print", "--output-format", "json"];
   if (opts.sessionId?.trim()) {
     args.push("--resume", opts.sessionId.trim());
   }
-  if (model && !/^claude-/i.test(model)) {
+  if (model) {
     args.push("--model", model);
   }
 
@@ -524,10 +614,10 @@ export async function askCursorAgent(prompt: string, opts: GenericCliOptions): P
     timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     label: "Cursor Agent CLI",
   });
-  const parsed = parseGenericJsonReply(res.stdout);
-  if (res.exitCode !== 0 && !parsed.text) {
+  if (res.exitCode !== 0) {
     throw makeCliError("Cursor Agent CLI", res.exitCode, res.stderr, res.stdout);
   }
+  const parsed = parseGenericJsonReply(res.stdout);
   return {
     text: parsed.text || "（Cursor Agent 未返回文本内容）",
     durationMs: res.durationMs,
@@ -556,7 +646,7 @@ export async function askCustomAgent(
   const timeoutEnv = Number(process.env.CUSTOM_AGENT_TIMEOUT_MS || 0);
   const timeoutMs =
     opts.timeoutMs ?? (Number.isFinite(timeoutEnv) && timeoutEnv > 0 ? timeoutEnv : DEFAULT_TIMEOUT_MS);
-  const model = (opts.model || process.env.CUSTOM_AGENT_MODEL || "").trim();
+  const model = pickCliModel(opts.model, process.env.CUSTOM_AGENT_MODEL);
   const fullPrompt = composePromptWithSystem(prompt, opts.systemPrompt, opts.sessionId);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bot-custom-agent-"));
@@ -597,10 +687,10 @@ export async function askCustomAgent(
       timeoutMs,
       label: "自定义智能体",
     });
-    const parsed = parseGenericJsonReply(res.stdout);
-    if (res.exitCode !== 0 && !parsed.text) {
+    if (res.exitCode !== 0) {
       throw makeCliError("自定义智能体", res.exitCode, res.stderr, res.stdout);
     }
+    const parsed = parseGenericJsonReply(res.stdout);
     return {
       text: parsed.text || "（自定义智能体未返回文本内容）",
       durationMs: res.durationMs,

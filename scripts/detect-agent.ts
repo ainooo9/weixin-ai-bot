@@ -24,16 +24,19 @@ function main() {
   if (apply) {
     const current = loadConfig();
     const meta = BACKEND_META[report.recommended];
-    saveConfig({
-      localBackend: report.recommended,
-      ...(current.permissionMode === "auto" ? { permissionMode: "acceptEdits" } : {}),
-      ...(report.recommended === "antigravity" && !current.antigravityModel
-        ? { antigravityModel: meta.defaultModel }
-        : {}),
-      ...(report.recommended === "grok" && !current.grokModel
-        ? { grokModel: meta.defaultModel }
-        : {}),
-    });
+    saveConfig(
+      {
+        localBackend: report.recommended,
+        ...(current.permissionMode === "auto" ? { permissionMode: "acceptEdits" } : {}),
+        ...(report.recommended === "antigravity" && !current.antigravityModel
+          ? { antigravityModel: meta.defaultModel }
+          : {}),
+        ...(report.recommended === "grok" && !current.grokModel
+          ? { grokModel: meta.defaultModel }
+          : {}),
+      },
+      { silent: asJson },
+    );
     applied = true;
   }
 

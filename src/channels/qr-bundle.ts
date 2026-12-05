@@ -231,7 +231,7 @@ function renderInviteCardHtml(bundle: {
     }</p>
     <div class="meta">
       <span class="pill">专属邀请码：<strong>${escapeHtml(invite.code)}</strong></span>
-      <span class="pill">有效期至：${escapeHtml(expiryText)}</span>
+      <span class="pill">有效期至：${escapeHtml(expiryText)}${items.some((i) => i.platform === "wechat") ? "（微信动态码仅 8 分钟有效）" : ""}</span>
       <span class="pill">可用次数：${invite.maxUses} 次</span>
       <button class="copy-btn" type="button" onclick="copyCode()">一键复制 /bind 指令</button>
     </div>
@@ -387,8 +387,8 @@ export async function generateMultiPlatformInviteBundle(opts: {
       fileName: "4-QQ官方扫码接入.png",
       joinUrl: qq.joinUrl,
       dataUrl: `data:image/png;base64,${b64}`,
-      instruction: "用手机 QQ 扫一扫添加官方机器人入口，按提示发送下方邀请码完成绑定。",
-      needsCodeReply: true,
+      instruction: "用手机 QQ 扫一扫添加官方机器人入口（仅展示官方分享码，零封号风险）。",
+      needsCodeReply: false,
     });
   } else {
     unconfigured.push(qq);

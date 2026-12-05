@@ -76,13 +76,17 @@ async function tgCall<T>(
   method: string,
   body?: Record<string, unknown>,
   signal?: AbortSignal,
+  timeoutMs = 15_000,
 ): Promise<T> {
   const url = `${apiBase.replace(/\/+$/, "")}/bot${token}/${method}`;
+  const reqSignal = signal
+    ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+    : AbortSignal.timeout(timeoutMs);
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body ?? {}),
-    signal,
+    signal: reqSignal,
   });
   const json = (await res.json()) as { ok?: boolean; result?: T; description?: string };
   if (!res.ok || !json.ok) {
@@ -104,7 +108,11 @@ async function tgSendPhoto(
   form.append("caption", caption.slice(0, 1000));
   const buf = fs.readFileSync(pngPath);
   form.append("photo", new Blob([buf], { type: "image/png" }), path.basename(pngPath));
-  const res = await fetch(url, { method: "POST", body: form });
+  const res = await fetch(url, {
+    method: "POST",
+    body: form,
+    signal: AbortSignal.timeout(30_000),
+  });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`Telegram sendPhoto 失败：HTTP ${res.status} ${text.slice(0, 120)}`);
@@ -161,6 +169,7 @@ export async function startTelegramChannel(opts: {
           "getUpdates",
           { offset, timeout: 30, allowed_updates: ["message"] },
           abort.signal,
+          45_000,
         );
         for (const u of updates || []) {
           offset = Math.max(offset, u.update_id + 1);
@@ -171,10 +180,15 @@ export async function startTelegramChannel(opts: {
           const text = (m.text || m.caption || "").trim();
           if (!text) continue;
 
-          // 群聊只在 @bot 或斜杠命令时触发，避免刷屏
+          // 群聊只在 @本bot 或针对本bot的斜杠命令时触发，忽略发给其他机器人的 /cmd@other_bot
           if (m.chat.type !== "private" && botUsername) {
+            const lower = text.toLowerCase();
             const mention = `@${botUsername.toLowerCase()}`;
-            if (!text.toLowerCase().includes(mention) && !text.startsWith("/")) {
+            const cmdAt = /^\/[a-z0-9_]+@([a-z0-9_]+)/i.exec(text);
+            if (cmdAt && cmdAt[1].toLowerCase() !== botUsername.toLowerCase()) {
+              continue;
+            }
+            if (!lower.includes(mention) && !text.startsWith("/")) {
               continue;
             }
           }

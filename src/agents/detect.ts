@@ -50,9 +50,11 @@ export function isPlaceholderValue(value: string | undefined): boolean {
   const v = (value || "").trim();
   if (!v) return false;
   return (
-    /^(?:replace_with|your[_-]|sk-ant-your|sk-your|xxx+|placeholder|changeme|todo)/i.test(v) ||
+    /^(?:replace_with|your[_-]|sk-ant-your|sk-your|xxx+|changeme|todo)/i.test(v) ||
+    /placeholder/i.test(v) ||
     v.includes("REPLACE_WITH") ||
-    v.includes("填你的真实")
+    v.includes("填你的真实") ||
+    v.includes("粘贴你的")
   );
 }
 
@@ -98,7 +100,7 @@ export function detectCallerAgent(
     return { agent: "claude", reason: `检测到宿主环境变量 ${claudeHit}` };
   }
 
-  const codexHit = hasPrefixEnv(env, ["CODEX_SESSION", "CODEX_THREAD", "CODEX_CI", "CODEX_SANDBOX", "CODEX_HOME"]);
+  const codexHit = hasPrefixEnv(env, ["CODEX_SESSION", "CODEX_THREAD", "CODEX_CI", "CODEX_SANDBOX"]);
   if (codexHit) {
     return { agent: "codex", reason: `检测到宿主环境变量 ${codexHit}` };
   }
@@ -118,7 +120,7 @@ export function detectCallerAgent(
     return { agent: "opencode", reason: `检测到宿主环境变量 ${openCodeHit}` };
   }
 
-  const hermesHit = hasPrefixEnv(env, ["HERMES_SESSION", "HERMES_HOME", "HERMES_AGENT"]);
+  const hermesHit = hasPrefixEnv(env, ["HERMES_SESSION", "HERMES_AGENT"]);
   if (hermesHit) {
     return { agent: "hermes", reason: `检测到宿主环境变量 ${hermesHit}` };
   }
@@ -131,10 +133,10 @@ export function detectCallerAgent(
   return { agent: null, reason: "当前在普通终端中运行，未检测到特定宿主智能体" };
 }
 
-function resolveSimpleCli(
+export function resolveSimpleCli(
   explicitEnv: string | undefined,
   candidates: string[],
-  commandExists: (c: string) => boolean,
+  commandExists: (c: string) => boolean = defaultCommandExists,
 ): { found: boolean; exe?: string } {
   const explicit = explicitEnv?.trim();
   if (explicit) {
@@ -257,19 +259,25 @@ export function detectInstalledAgents(opts: DetectAgentsOptions = {}): AgentDete
   const grokAuth =
     grokInstalled && (Boolean(grokHome && exists(grokHome)) || hasAnySubPath(homes, [".grok"], exists));
 
-  // 4. Codex
+  // 4. Codex（仅认 auth.json 或指向官方 api.openai.com 的 OPENAI_API_KEY，避免 DeepSeek/千问 Key 误劫持推荐）
   const codexProbe = resolveSimpleCli(
     env["CODEX_CLI_PATH"],
     isWin ? ["codex.cmd", "codex.exe", "codex"] : ["codex"],
     commandExists,
   );
+  const rawOpenAiBase = (env["OPENAI_BASE_URL"] || "").trim();
+  const isOfficialOpenAiBase =
+    !rawOpenAiBase || /^https?:\/\/api\.openai\.com(?:\/|$)/i.test(rawOpenAiBase);
   const codexAuth =
     codexProbe.found &&
     (hasAnySubPath(homes, [".codex", "auth.json"], exists) ||
-      hasAnySubPath(homes, [".codex"], exists) ||
-      Boolean(env["OPENAI_API_KEY"]?.trim() && !isPlaceholderValue(env["OPENAI_API_KEY"])));
+      Boolean(
+        isOfficialOpenAiBase &&
+          env["OPENAI_API_KEY"]?.trim() &&
+          !isPlaceholderValue(env["OPENAI_API_KEY"]),
+      ));
 
-  // 5. Gemini CLI
+  // 5. Gemini CLI（仅认 oauth_creds.json 或 GEMINI_API_KEY，避免 Antigravity 创建的空 ~/.gemini 目录误判）
   const geminiProbe = resolveSimpleCli(
     env["GEMINI_CLI_PATH"],
     isWin ? ["gemini.cmd", "gemini.exe", "gemini"] : ["gemini"],
@@ -279,8 +287,7 @@ export function detectInstalledAgents(opts: DetectAgentsOptions = {}): AgentDete
   const geminiAuth =
     geminiProbe.found &&
     (Boolean(geminiKey && !isPlaceholderValue(geminiKey)) ||
-      hasAnySubPath(homes, [".gemini", "oauth_creds.json"], exists) ||
-      hasAnySubPath(homes, [".gemini"], exists));
+      hasAnySubPath(homes, [".gemini", "oauth_creds.json"], exists));
 
   // 6. OpenCode
   const openCodeProbe = resolveSimpleCli(

@@ -8,9 +8,10 @@ import {
   isLocalBackend,
   resolveLocalBackend,
 } from "./registry.js";
-import { detectCallerAgent, detectInstalledAgents } from "./detect.js";
+import { detectCallerAgent, detectInstalledAgents, isPlaceholderValue } from "./detect.js";
 import {
   askCustomAgent,
+  buildCleanChildEnv,
   parseCodexJsonl,
   parseGenericJsonReply,
   tokenizeCommandTemplate,
@@ -47,9 +48,29 @@ test("detectCallerAgent 按环境变量精准识别当前宿主智能体", () =>
     detectCallerAgent({ USERPROFILE: "/opt/Antigravity/home" }).agent,
     "antigravity",
   );
-  // 仅配置路径变量不误判为宿主
+  // 仅配置路径/静态目录变量不误判为宿主
   assert.equal(detectCallerAgent({ ANTIGRAVITY_CLI_PATH: "/bin/agy" }).agent, null);
+  assert.equal(detectCallerAgent({ CODEX_HOME: "/tmp/codex" }).agent, null);
+  assert.equal(detectCallerAgent({ HERMES_HOME: "/tmp/hermes" }).agent, null);
   assert.equal(detectCallerAgent({}).agent, null);
+
+  // buildCleanChildEnv 剥离无下划线的 CLAUDECODE 与 CLAUDE_*（保留 CLAUDE_CODE_PATH）
+  const cleaned = buildCleanChildEnv({
+    CLAUDECODE: "1",
+    CLAUDE_SESSION_ID: "abc",
+    CLAUDE_CODE_PATH: "/opt/claude",
+    ORCA_TOKEN: "x",
+    PATH: "/bin",
+  });
+  assert.equal(cleaned.CLAUDECODE, undefined);
+  assert.equal(cleaned.CLAUDE_SESSION_ID, undefined);
+  assert.equal(cleaned.ORCA_TOKEN, undefined);
+  assert.equal(cleaned.CLAUDE_CODE_PATH, "/opt/claude");
+
+  // 占位符密钥识别覆盖中文“粘贴你的”与 sandbox-placeholder-token
+  assert.equal(isPlaceholderValue("粘贴你的真实Key"), true);
+  assert.equal(isPlaceholderValue("sandbox-placeholder-token"), true);
+  assert.equal(isPlaceholderValue("live_token_9f8e7d6c"), false);
 });
 
 test("detectInstalledAgents 优先推荐当前正在使用的已就绪宿主智能体", () => {
@@ -81,6 +102,20 @@ test("detectInstalledAgents 优先推荐当前正在使用的已就绪宿主智�
   });
   assert.equal(empty.recommended, "claude");
   assert.equal(empty.recommendedReady, false);
+
+  // DeepSeek 等第三方 OPENAI_API_KEY 不得把 codex 误判为就绪并劫持推荐
+  const ds = detectInstalledAgents({
+    env: { OPENAI_BASE_URL: "https://api.deepseek.com/v1", OPENAI_API_KEY: "real_ds_key_123456" },
+    homeDir: "/empty/home",
+    platform: "linux",
+    bundledSdkCliPath: "/missing",
+    exists: (p) => p === path.join("/empty/home", ".gemini"),
+    readFile: () => "{}",
+    commandExists: (cmd) => cmd === "codex" || cmd === "gemini",
+  });
+  assert.equal(ds.recommended, "openai-api");
+  assert.equal(ds.agents.find((a) => a.id === "codex")?.ready, false);
+  assert.equal(ds.agents.find((a) => a.id === "gemini")?.ready, false);
 
   // 本地 Ollama 地址无需 OPENAI_API_KEY 也判定 openai-api 就绪
   const ollama = detectInstalledAgents({
@@ -177,6 +212,14 @@ test("askCustomAgent 支持通过 {prompt_file} 与 stdin 两种模式安全执�
       `"${process.execPath}" "${echoScript}"`,
     );
     assert.equal(r2.text, "ECHO:via-stdin");
+
+    // 非零退出码即使 stdout 有文字也必须抛错，不能当成正常 AI 回复
+    const failScript = path.join(dir, "fail-agent.mjs");
+    fs.writeFileSync(failScript, 'console.log("ERROR: bad auth"); process.exit(2);\n', "utf8");
+    await assert.rejects(
+      () => askCustomAgent("hi", baseOpts, `"${process.execPath}" "${failScript}"`),
+      /退出码 2/,
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

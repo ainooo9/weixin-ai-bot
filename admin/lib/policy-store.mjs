@@ -45,7 +45,7 @@ export function validateModelName(value) {
   return model;
 }
 
-const VALID_BACKENDS = new Set([
+export const VALID_BACKENDS = new Set([
   "claude",
   "antigravity",
   "grok",
@@ -415,7 +415,7 @@ function modelOverrideOf(personal) {
 
 function backendOverrideOf(personal) {
   const value = personal && typeof personal === "object" ? personal.backend : null;
-  return value === "claude" || value === "antigravity" || value === "grok" ? value : null;
+  return typeof value === "string" && VALID_BACKENDS.has(value) ? value : null;
 }
 
 function doUpdateUserPolicy(userId, patch, opts) {

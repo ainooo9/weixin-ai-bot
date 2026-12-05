@@ -12,6 +12,7 @@
  *   npm run config -- --sandbox-mode true           # Enable/disable Docker multi-user sandbox
  *   npm run config -- --local-backend auto          # 自动识别当前/本机可用智能体
  *   npm run config -- --local-backend claude        # 手动指定引擎 (claude/antigravity/grok/codex/gemini/opencode/hermes/cursor/openai-api/custom)
+ *   npm run config -- --default-backend openai-api  # 可选：设置外部新用户默认引擎（传 clear 恢复默认 Docker 沙箱）
  *   npm run config -- --allowed-users id1,id2       # Set allowed user IDs (comma-separated)
  *   npm run config -- --trusted-users id1           # Set trusted admin user IDs (comma-separated)
  */
@@ -150,6 +151,9 @@ function main() {
         if (next === "auto") {
           const detected = detectInstalledAgents();
           updates.localBackend = detected.recommended;
+          if (loadConfig().permissionMode === "auto") {
+            updates.permissionMode = "acceptEdits";
+          }
           console.log(
             `🤖 自动识别引擎：${detected.recommended}（${detected.recommendedReason}）`,
           );
@@ -166,6 +170,26 @@ function main() {
         i++;
         hasChanges = true;
         break;
+      case "--default-backend": {
+        if (!next) {
+          console.error("--default-backend 需要参数（引擎名或 clear）");
+          process.exit(1);
+        }
+        const curDefault = { ...(loadConfig().defaultPolicy || {}) };
+        if (next === "clear" || next === "docker" || next === "none") {
+          delete curDefault.backend;
+        } else if (VALID_BACKENDS.includes(next as LocalBackend)) {
+          curDefault.backend = next as LocalBackend;
+        } else {
+          console.error(`无效的默认引擎: ${next}`);
+          console.error(`可用值: clear, ${VALID_BACKENDS.join(", ")}`);
+          process.exit(1);
+        }
+        updates.defaultPolicy = curDefault;
+        i++;
+        hasChanges = true;
+        break;
+      }
       case "--allowed-users": {
         if (!next) { console.error("--allowed-users 需要参数（逗号分隔的微信 userId）"); process.exit(1); }
         const list = next.split(",").map((s) => s.trim()).filter(Boolean);

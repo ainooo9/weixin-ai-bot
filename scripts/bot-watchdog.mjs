@@ -279,7 +279,15 @@ export function evaluateBotHealth({
   const t = { ...DEFAULT_THRESHOLDS, ...userThresholds };
   const { primaryMissing, accounts } = loadConfiguredAccounts(stateDir);
 
-  if (primaryMissing) {
+  const hasExternalChannel =
+    Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim() && !/^(?:replace_with|your[_-]|xxx+)/i.test(process.env.TELEGRAM_BOT_TOKEN.trim())) ||
+    Boolean(
+      process.env.FEISHU_APP_ID?.trim() &&
+        process.env.FEISHU_APP_SECRET?.trim() &&
+        !/^(?:replace_with|your[_-]|xxx+)/i.test(process.env.FEISHU_APP_ID.trim()),
+    );
+
+  if (primaryMissing && !hasExternalChannel) {
     return {
       checkedAt: new Date(now).toISOString(),
       healthy: false,
@@ -666,7 +674,13 @@ function spawnBotHidden(botDir, stateDir) {
 
   const cleanEnv = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if ((/^CLAUDE_/i.test(k) && !/^CLAUDE_CODE_PATH$/i.test(k)) || /^ORCA_/i.test(k)) continue;
+    if (
+      /^CLAUDECODE$/i.test(k) ||
+      (/^CLAUDE_/i.test(k) && !/^CLAUDE_CODE_PATH$/i.test(k)) ||
+      /^ORCA_/i.test(k)
+    ) {
+      continue;
+    }
     cleanEnv[k] = v;
   }
   const defaultGrokHome = path.join(os.homedir(), ".grok");

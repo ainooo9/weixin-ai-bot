@@ -641,7 +641,12 @@ function renderModelControls() {
   if (document.activeElement !== backendSelect) backendSelect.value = localBackend;
   const agyInput = $("#agyModelInput");
   if (document.activeElement !== agyInput) agyInput.value = agyModel;
-  const shownModel = localBackend === "antigravity" ? agyModel : local;
+  const shownModel =
+    localBackend === "antigravity"
+      ? agyModel
+      : localBackend === "grok"
+        ? config.grokModel || "grok-4.7-build-fast"
+        : local;
   $("#localBackendHint").textContent =
     `当前直连引擎：${backendLabel(localBackend)}（模型 ${shownModel}）。只影响本机直连（trusted）账号，外部沙箱用户默认仍走 Docker 强隔离；下一条消息生效。`;
 
@@ -1108,24 +1113,17 @@ function userStatusBadges(user) {
         `模型 ${user.personalModel}`),
     );
   }
-  if (user.backend === "grok" && !user.deleted) {
+  if (user.backend && user.backend !== "claude" && !user.deleted) {
+    const label = backendLabel(user.backend);
     chips.push(
       h("span", {
         class: "badge badge-open",
         title: user.effectiveMode === "local"
-          ? "本机直连引擎：Grok 4.7 Fast"
-          : "沙箱引擎：Grok 4.7 Fast（本人工作目录 + 每日配额）",
-      }, user.effectiveMode === "local" ? "Grok 4.7 Fast" : "Grok 沙箱"),
-    );
-  }
-  if (user.backend === "antigravity" && !user.deleted) {
-    chips.push(
-      h("span", {
-        class: "badge badge-open",
-        title: user.effectiveMode === "local"
-          ? "本机直连引擎：Antigravity (Gemini 账号)"
-          : "沙箱引擎：Antigravity 沙箱 (Gemini 账号)",
-      }, user.effectiveMode === "local" ? "Antigravity" : "Antigravity 沙箱"),
+          ? `本机直连引擎：${label}`
+          : user.backend === "openai-api"
+            ? "纯对话引擎：OpenAI 兼容 API（不碰宿主机文件 + 每日配额）"
+            : `软隔离引擎：${label}（独立工作目录 + 每日配额）`,
+      }, user.effectiveMode === "local" ? label : `${label} 隔离`),
     );
   }
   return chips;
@@ -1708,6 +1706,7 @@ const EVENT_META = {
   connection_lost: { label: "断线", cls: "type-lifecycle" },
   connection_restored: { label: "恢复", cls: "type-lifecycle" },
   config_reloaded: { label: "配置", cls: "type-lifecycle" },
+  invite_redeemed: { label: "邀请", cls: "type-lifecycle" },
   admin_config_changed: { label: "审计", cls: "type-admin" },
 };
 
@@ -2376,11 +2375,11 @@ function openEditModal(user) {
   $("#fBackendHint").textContent =
     user.effectiveMode === "local"
       ? `当前实际：${backendLabel(user.backend)}（${user.personalBackend ? "个人覆盖" : "跟随全局"}）`
-      : user.backend === "grok"
-        ? "当前实际：Grok 4.7 Fast（本机 Grok 账号）。沙箱用户限制在自己的工作目录，并受每日配额约束。"
-        : user.backend === "antigravity"
-          ? "当前实际：Antigravity 沙箱（Gemini 账号，隔离工作目录 + 每日配额）"
-          : "当前实际：Docker 沙箱（默认 DeepSeek）；可改为 Antigravity 或 Grok。";
+      : user.backend === "openai-api"
+        ? "当前实际：OpenAI 兼容 API（纯对话模式，不碰宿主机文件 + 每日配额）。"
+        : user.backend && user.backend !== "claude"
+          ? `当前实际：${backendLabel(user.backend)}（独立工作目录软隔离 + acceptEdits + 每日配额）。`
+          : "当前实际：Docker 强隔离沙箱；也可按需切换为其他本机 CLI 或 OpenAI 兼容 API。";
   $("#modalError").hidden = true;
   $("#diffPreview").hidden = false;
   syncAllowedState();

@@ -352,7 +352,7 @@ const DEFAULT_CONFIG: Required<BotConfig> = {
   maxTurns: 50,
   systemPrompt: "",
   cwd: process.cwd(),
-  permissionMode: "bypassPermissions",
+  permissionMode: "acceptEdits",
   multiTurn: true,
   allowedUsers: [],
   trustedUsers: [],
@@ -394,12 +394,27 @@ export function loadConfig(): Required<BotConfig> {
   }
 }
 
-export function saveConfig(config: BotConfig): void {
+export function saveConfig(config: BotConfig, opts?: { silent?: boolean }): void {
   ensureDir(STATE_DIR);
   const existing = loadConfig();
   const merged = { ...existing, ...config };
-  fs.writeFileSync(configPath(), JSON.stringify(merged, null, 2));
-  console.log(`配置已保存到 ${configPath()}`);
+  const file = configPath();
+  const data = JSON.stringify(merged, null, 2) + "\n";
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, data, "utf-8");
+  try {
+    fs.renameSync(tmp, file);
+  } catch {
+    fs.writeFileSync(file, data, "utf-8");
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      /* ignore */
+    }
+  }
+  if (!opts?.silent) {
+    console.log(`配置已保存到 ${file}`);
+  }
 }
 
 /** 配置文件的 mtime（毫秒）。0 表示文件不存在或不可读。 */

@@ -189,6 +189,20 @@ export type RedeemResult =
   | { ok: true; invite: InviteRecord; canonicalUserId: string; alreadyRedeemed: boolean }
   | { ok: false; reason: "not_found" | "revoked" | "expired" | "exhausted"; message: string };
 
+/**
+ * 只有开启沙箱隔离（sandboxMode=true）或外部默认引擎为纯对话 `openai-api` 时，
+ * 才允许生成/核销多平台邀请码，防止陌生人直连宿主机获得整机权限。
+ */
+export function isInviteAllowedForConfig(config: {
+  sandboxMode?: boolean;
+  defaultPolicy?: { backend?: string };
+}): boolean {
+  return config.sandboxMode === true || config.defaultPolicy?.backend === "openai-api";
+}
+
+export const INVITE_BLOCKED_BY_SANDBOX_MSG =
+  "当前处于单人本机模式（sandboxMode=false），为防止外部用户获得整机权限，已禁止生成或核销邀请码。请先开启 Docker 沙箱（npm run config -- --sandbox-mode true）或把外部默认引擎设为纯对话模式（npm run config -- --default-backend openai-api）。";
+
 export function redeemInvite(
   rawCode: string,
   who: {
@@ -207,15 +221,15 @@ export function redeemInvite(
   if (!target) {
     return { ok: false, reason: "not_found", message: "邀请码无效，请向管理员索取最新邀请码。" };
   }
-  const canonicalUserId = formatCanonicalChannelUserId(who.platform, who.externalUserId);
-  if (target.redemptions.some((r) => r.canonicalUserId === canonicalUserId)) {
-    return { ok: true, invite: target, canonicalUserId, alreadyRedeemed: true };
-  }
   if (target.revoked) {
     return { ok: false, reason: "revoked", message: "这个邀请码已被管理员撤销，请重新获取。" };
   }
   if (Date.parse(target.expiresAt) <= now.getTime()) {
     return { ok: false, reason: "expired", message: "这个邀请码已过期，请向管理员重新获取。" };
+  }
+  const canonicalUserId = formatCanonicalChannelUserId(who.platform, who.externalUserId);
+  if (target.redemptions.some((r) => r.canonicalUserId === canonicalUserId)) {
+    return { ok: true, invite: target, canonicalUserId, alreadyRedeemed: true };
   }
   if (target.uses >= target.maxUses) {
     return { ok: false, reason: "exhausted", message: "这个邀请码已被使用过了，请向管理员重新获取。" };
@@ -242,11 +256,15 @@ export async function grantInvitedUserAccess(
   remark?: string,
 ): Promise<{ added: boolean }> {
   const config = loadConfig();
-  const allowed = Array.isArray(config.allowedUsers) ? [...config.allowedUsers] : [];
+  const existingAllowed = Array.isArray(config.allowedUsers) ? [...config.allowedUsers] : [];
+  const existingTrusted = Array.isArray(config.trustedUsers) ? [...config.trustedUsers] : [];
+  // 若原白名单为空，首次加入外部用户时务必把已有管理员一并写入，防止反锁主号
+  const allowed =
+    existingAllowed.length === 0 ? [...new Set(existingTrusted)] : existingAllowed;
   let added = false;
   if (!allowed.includes(canonicalUserId)) {
     allowed.push(canonicalUserId);
-    saveConfig({ allowedUsers: allowed });
+    saveConfig({ allowedUsers: allowed }, { silent: true });
     added = true;
   }
 

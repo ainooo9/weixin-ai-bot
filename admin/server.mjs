@@ -41,6 +41,7 @@ import {
 } from "./lib/events.mjs";
 import {
   AdminError,
+  VALID_BACKENDS,
   readAudit,
   readConfig,
   securityWarnings,
@@ -199,7 +200,10 @@ function safeConfig(config) {
     model: config.model ?? null,
     defaultModel: config.defaultPolicy?.model ?? null,
     localModel: config.model ?? null,
-    localBackend: config.localBackend === "antigravity" ? "antigravity" : "claude",
+    localBackend:
+      typeof config.localBackend === "string" && VALID_BACKENDS.has(config.localBackend)
+        ? config.localBackend
+        : "claude",
     antigravityModel: config.antigravityModel || "gemini-4-neon-high",
     grokModel: config.grokModel || "grok-4.7-build-fast",
     grokReasoningEffort: config.grokReasoningEffort || "xhigh",

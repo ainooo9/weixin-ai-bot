@@ -30,6 +30,11 @@ import {
   generateMultiPlatformInviteBundle,
   inspectConfiguredChannels,
 } from "./channels/qr-bundle.js";
+import {
+  formatCanonicalChannelUserId,
+  INVITE_BLOCKED_BY_SANDBOX_MSG,
+  isInviteAllowedForConfig,
+} from "./channels/invites.js";
 import { handleExternalChannelMessage } from "./channels/runner.js";
 import { startTelegramChannel } from "./channels/telegram.js";
 import { startFeishuChannel } from "./channels/feishu.js";
@@ -408,7 +413,7 @@ function loadAccounts(): AccountContext[] {
   return accounts;
 }
 
-const MULTI_QR_CMD_RE = /^(?:请)?(?:帮我)?(?:生成|发|来)?(?:多平台二维码|多平台邀请|邀请二维码|生成邀请码|添加多平台用户)(?:\s+(.+))?$/;
+const MULTI_QR_CMD_RE = /^(?:\/invite|(?:请)?(?:帮我)?(?:生成|发|来)?(?:多平台二维码|多平台邀请|邀请二维码|生成邀请码|添加多平台用户))(?:\s+(.+))?$/i;
 
 /** 若同时配置了 Telegram / 飞书 / QQ 官方入口，随微信扫码一起发送多平台二维码供顾客任选。 */
 async function sendCompanionPlatformQrs(
@@ -421,7 +426,18 @@ async function sendCompanionPlatformQrs(
   if (!accountCtx.baseUrl || !accountCtx.botToken) return;
   const channels = inspectConfiguredChannels();
   const hasOther = channels.some((c) => c.platform !== "wechat" && c.enabled && c.joinUrl);
-  if (!hasOther && !opts?.notifyWhenEmpty) return;
+  if (!hasOther) {
+    if (opts?.notifyWhenEmpty) {
+      await client
+        .sendText(
+          fromUser,
+          "当前仅启用了微信平台。如需同时发出 Telegram / 飞书 / QQ 二维码，请参考仓库 INSTALL-GUIDE.html 在 .env 中填入对应配置后重启。",
+          contextToken,
+        )
+        .catch(() => {});
+    }
+    return;
+  }
 
   try {
     const bundle = await generateMultiPlatformInviteBundle({
@@ -1254,7 +1270,11 @@ async function startAddUserFlow(
     const fd = fs.openSync(logPath, "a");
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const key of Object.keys(env)) {
-      if ((key.startsWith("CLAUDE_") && key !== "CLAUDE_CODE_PATH") || key.startsWith("ORCA_")) {
+      if (
+        key === "CLAUDECODE" ||
+        (key.startsWith("CLAUDE_") && key !== "CLAUDE_CODE_PATH") ||
+        key.startsWith("ORCA_")
+      ) {
         delete env[key];
       }
     }
@@ -1854,15 +1874,16 @@ export async function handleMessage(
   const localBackend: LocalBackend = resolveLocalBackend(policy.backend, accountCtx.localBackend);
   const grokPath = useGrokSandbox || (!useSandbox && localBackend === "grok");
   const antigravityPath = useAntigravitySandbox || (!useSandbox && localBackend === "antigravity");
+  const explicitPolicyModel =
+    typeof policy.model === "string" && policy.model.trim() ? policy.model.trim() : "";
   // 个人模型 → 当前引擎默认模型；Docker 沙箱没设置时由 launcher 回退到 sandbox.config.json。
   const effectiveModel =
-    typeof policy.model === "string" && policy.model.trim()
-      ? policy.model.trim()
-      : grokPath
-        ? (accountCtx.grokModel?.trim() || DEFAULT_GROK_MODEL)
-        : antigravityPath
-          ? (accountCtx.antigravityModel?.trim() || DEFAULT_ANTIGRAVITY_MODEL)
-          : claudeOpts.model;
+    explicitPolicyModel ||
+    (grokPath
+      ? (accountCtx.grokModel?.trim() || DEFAULT_GROK_MODEL)
+      : antigravityPath
+        ? (accountCtx.antigravityModel?.trim() || DEFAULT_ANTIGRAVITY_MODEL)
+        : claudeOpts.model);
   const grokEffort =
     (typeof policy.reasoningEffort === "string" && policy.reasoningEffort.trim()) ||
     accountCtx.grokReasoningEffort?.trim() ||
@@ -1923,8 +1944,8 @@ export async function handleMessage(
     }`,
   );
 
-  // Handle reset commands (multi-turn only)
-  if (multiTurn && attachments.length === 0 && RESET_COMMANDS.has(text.trim())) {
+  // Handle reset commands (同时清 api-history，即使 multiTurn=false 也允许手动清历史)
+  if (attachments.length === 0 && RESET_COMMANDS.has(text.trim())) {
     clearSessionId(actorId);
     clearApiHistory(actorId);
     if (useSandbox) {
@@ -2125,6 +2146,12 @@ export async function handleMessage(
 
     const multiQrMatch = MULTI_QR_CMD_RE.exec(trimmed);
     if (multiQrMatch) {
+      if (!isInviteAllowedForConfig({ sandboxMode, defaultPolicy })) {
+        await client
+          .sendText(fromUser, `❌ ${INVITE_BLOCKED_BY_SANDBOX_MSG}`, contextToken)
+          .catch(() => {});
+        return;
+      }
       await sendCompanionPlatformQrs(client, fromUser, contextToken, accountCtx, {
         remark: multiQrMatch[1]?.trim(),
         notifyWhenEmpty: true,
@@ -2282,12 +2309,12 @@ export async function handleMessage(
       .catch(() => {});
   }
 
-  // 文件工作区：本机用户用配置里的 cwd，Docker 沙箱映射为 /work，本机 CLI 沙箱用宿主机隔离目录
+  // 文件工作区：本机用户用配置里的 cwd，Docker 沙箱映射为 /work，本机 CLI 软隔离用宿主机隔离目录
   const workspace = resolveWorkspace(
     useSandbox,
     sandboxId,
     claudeOpts.cwd,
-    !(useAntigravitySandbox || useGrokSandbox),
+    !useExplicitSoftSandbox,
   );
   cleanupEmptyOutboxTurns(workspace);
 
@@ -2537,15 +2564,20 @@ export async function handleMessage(
       } else {
         fs.mkdirSync(workspace.hostRoot, { recursive: true });
         const timeoutMs = sessionBackend === "grok" ? GROK_TIMEOUT_MS : SANDBOX_TIMEOUT_MS;
+        const dispatchModel =
+          sessionBackend === "antigravity" || sessionBackend === "grok" || sessionBackend === "claude"
+            ? effectiveModel
+            : explicitPolicyModel;
         const softRes = await withTimeout(
           askBackend(sessionBackend, promptText, {
             ...callOpts,
+            model: dispatchModel,
             cwd: workspace.hostRoot,
             permissionMode: "acceptEdits",
             sandbox: true,
             reasoningEffort: grokEffort,
             timeoutMs,
-            userKey: actorId,
+            ...(multiTurn ? { userKey: actorId } : {}),
           }),
           sessionBackend === "grok" ? GROK_TIMEOUT_MS + 20_000 : SANDBOX_TIMEOUT_MS + 10_000,
           `${bLabel} 处理`,
@@ -2569,12 +2601,17 @@ export async function handleMessage(
       const bLabel = getBackendLabel(localBackend);
       console.log(`  🔓 本机直连（${actorId}）—— 信任账号，引擎: ${bLabel} (${effectiveModel})`);
       const timeoutMs = localBackend === "grok" ? GROK_TIMEOUT_MS : LOCAL_TIMEOUT_MS;
+      const dispatchModel =
+        localBackend === "antigravity" || localBackend === "grok"
+          ? effectiveModel
+          : explicitPolicyModel;
       response = await withTimeout(
         askBackend(localBackend, promptText, {
           ...callOpts,
+          model: dispatchModel,
           reasoningEffort: grokEffort,
           timeoutMs,
-          userKey: actorId,
+          ...(multiTurn ? { userKey: actorId } : {}),
         }),
         localBackend === "grok" ? GROK_TIMEOUT_MS + 20_000 : LOCAL_TIMEOUT_MS,
         `${bLabel} 处理`,
@@ -2634,8 +2671,8 @@ export async function handleMessage(
       return;
     }
 
-    // Save session ID for next turn
-    if (multiTurn && (!useSandbox || useAntigravitySandbox || useGrokSandbox) && response.sessionId) {
+    // Save session ID for next turn (包含全部软隔离 CLI 引擎)
+    if (multiTurn && (!useSandbox || useExplicitSoftSandbox) && response.sessionId) {
       setSessionId(actorId, response.sessionId, sessionBackend);
     }
 
@@ -2946,15 +2983,20 @@ async function main() {
     incoming: Parameters<typeof handleExternalChannelMessage>[0],
     sink: Parameters<typeof handleExternalChannelMessage>[1],
   ) => {
-    const key = `${incoming.platform}:${incoming.externalUserId}`;
-    enqueueForUser(key, async () => {
+    const canonical = formatCanonicalChannelUserId(incoming.platform, incoming.externalUserId);
+    const queueKey = state.config.identityAliases?.[canonical] ?? canonical;
+    enqueueForUser(queueKey, async () => {
       state.reloadIfChanged();
-      await limiter.acquire();
-      try {
-        await handleExternalChannelMessage(incoming, sink);
-      } finally {
-        limiter.release();
-      }
+      await handleExternalChannelMessage(incoming, sink, {
+        runWithSlot: async (fn) => {
+          await limiter.acquire();
+          try {
+            return await fn();
+          } finally {
+            limiter.release();
+          }
+        },
+      });
     });
   };
   const tgHandle = await startTelegramChannel({ onMessage: onExternalMessage });

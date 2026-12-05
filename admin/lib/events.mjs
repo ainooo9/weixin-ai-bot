@@ -16,7 +16,7 @@ import {
   dayKeysForRange,
   localDayKey,
 } from "./paths.mjs";
-import { collectConfiguredIds, effectivePolicy } from "./policy-store.mjs";
+import { VALID_BACKENDS, collectConfiguredIds, effectivePolicy } from "./policy-store.mjs";
 import { resolveDisplayName } from "./profiles.mjs";
 import { computeSandboxId, sandboxIdFor } from "./sandbox-id.mjs";
 
@@ -442,7 +442,8 @@ export function buildUserRows(
       rawPersonal &&
       typeof rawPersonal === "object" &&
       !Array.isArray(rawPersonal) &&
-      (rawPersonal.backend === "claude" || rawPersonal.backend === "antigravity" || rawPersonal.backend === "grok")
+      typeof rawPersonal.backend === "string" &&
+      VALID_BACKENDS.has(rawPersonal.backend)
         ? rawPersonal.backend
         : null;
     if (deleted && tombstone.lastPolicy && typeof tombstone.lastPolicy === "object") {
@@ -455,13 +456,12 @@ export function buildUserRows(
         dailyTokens: Number.isFinite(Number(last.dailyTokens)) ? Number(last.dailyTokens) : 0,
         effectiveMode: last.effectiveMode === "local" ? "local" : "sandbox",
         model: typeof last.model === "string" && last.model.trim() ? last.model.trim() : null,
-        backend: last.backend === "antigravity" || last.backend === "grok" ? last.backend : "claude",
+        backend: typeof last.backend === "string" && VALID_BACKENDS.has(last.backend) ? last.backend : "claude",
         douyinComments: last.douyinComments !== false,
       };
       personalModel = policy.model;
-      personalBackend = last.backend === "antigravity" || last.backend === "claude" || last.backend === "grok"
-        ? last.backend
-        : null;
+      personalBackend =
+        typeof last.backend === "string" && VALID_BACKENDS.has(last.backend) ? last.backend : null;
     }
 
     const sandboxId = sharedIdentity

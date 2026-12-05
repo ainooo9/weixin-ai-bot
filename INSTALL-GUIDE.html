@@ -350,7 +350,10 @@ function pick(k) {
 }
 function applyPreset() {
   var p = PRESETS[document.getElementById("preset").value] || PRESETS["deepseek-anthropic"];
+  var keyEl = document.getElementById("keyInput");
   document.getElementById("modelInput").value = p.model;
+  keyEl.disabled = p.mode === "ollama";
+  keyEl.placeholder = p.mode === "ollama" ? "本地 Ollama 无需填写 Key" : "粘贴 API Key（纯本地不上传）";
   renderEnv();
 }
 function renderEnv() {
@@ -364,13 +367,16 @@ function renderEnv() {
     lines.push("SANDBOX_BASE_URL=" + p.url);
     lines.push("SANDBOX_UPSTREAM_AUTH_TOKEN=" + key);
     lines.push("SANDBOX_MODEL=" + model);
+    lines.push("# 下一步（AI自动执行）：npm run config -- --local-backend claude --model " + model + " --permission-mode acceptEdits");
   } else if (p.mode === "ollama") {
     lines.push("OPENAI_BASE_URL=" + p.url);
     lines.push("OPENAI_MODEL=" + model);
+    lines.push("# 下一步（AI自动执行）：npm run config -- --local-backend openai-api --default-backend openai-api");
   } else {
     lines.push("OPENAI_BASE_URL=" + p.url);
     lines.push("OPENAI_API_KEY=" + key);
     lines.push("OPENAI_MODEL=" + model);
+    lines.push("# 下一步（AI自动执行）：npm run config -- --local-backend openai-api --default-backend openai-api");
   }
   document.getElementById("envOut").textContent = lines.join("\n");
 }

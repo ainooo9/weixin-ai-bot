@@ -10,7 +10,13 @@
  *   npm run invite -- --json                        # JSON 格式输出
  */
 import { loadDotEnvOnce } from "../src/env.js";
-import { listInvites, revokeInvite } from "../src/channels/invites.js";
+import {
+  INVITE_BLOCKED_BY_SANDBOX_MSG,
+  isInviteAllowedForConfig,
+  listInvites,
+  revokeInvite,
+} from "../src/channels/invites.js";
+import { loadConfig } from "../src/store.js";
 import {
   generateMultiPlatformInviteBundle,
   inspectConfiguredChannels,
@@ -78,6 +84,16 @@ async function main() {
     }
     console.log();
     return;
+  }
+
+  const cfg = loadConfig();
+  if (!isInviteAllowedForConfig(cfg)) {
+    if (asJson) {
+      console.log(JSON.stringify({ ok: false, error: INVITE_BLOCKED_BY_SANDBOX_MSG }));
+    } else {
+      console.error(`❌ ${INVITE_BLOCKED_BY_SANDBOX_MSG}`);
+    }
+    process.exit(1);
   }
 
   const bundle = await generateMultiPlatformInviteBundle({

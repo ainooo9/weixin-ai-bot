@@ -113,9 +113,11 @@ export function isPlaceholderSecret(value: string | undefined): boolean {
   const v = (value || "").trim();
   if (!v) return false;
   return (
-    /^(?:replace_with|your[_-]|sk-ant-your|sk-your|xxx+|placeholder|changeme|todo)/i.test(v) ||
+    /^(?:replace_with|your[_-]|sk-ant-your|sk-your|xxx+|changeme|todo)/i.test(v) ||
+    /placeholder/i.test(v) ||
     v.includes("REPLACE_WITH") ||
-    v.includes("填你的真实")
+    v.includes("填你的真实") ||
+    v.includes("粘贴你的")
   );
 }
 
@@ -215,7 +217,8 @@ export function evaluateStaticChecks(
   opts: Pick<DoctorModeOptions, "full" | "running">,
 ): DoctorCheck[] {
   const checks: DoctorCheck[] = [];
-  const needSandbox = opts.full || snap.config.sandboxMode === true;
+  const defaultPureApi = snap.config.defaultPolicy?.backend === "openai-api";
+  const needSandbox = (opts.full || snap.config.sandboxMode === true) && !defaultPureApi;
 
   // 1. Node version
   checks.push(
@@ -399,9 +402,13 @@ export function evaluateStaticChecks(
         detail: `已就绪（来源：${snap.claudeAuthSource}）`,
       });
     } else {
-      const altHint = detected.filter((x) => x !== "claude");
+      const altHint = (
+        snap.agentReport
+          ? snap.agentReport.agents.filter((a) => a.ready && a.id !== "claude").map((a) => a.id)
+          : detected.filter((x) => x !== "claude")
+      );
       const altText = altHint.length
-        ? `；或改用本机已检测到的引擎（npm run config -- --local-backend ${altHint[0]}）`
+        ? `；或改用本机已就绪引擎（npm run detect-agent -- --apply，检测到：${altHint.join(", ")}）`
         : "";
       checks.push({
         id: "ai_backend_auth",
@@ -410,7 +417,7 @@ export function evaluateStaticChecks(
         detail: snap.claudeKeyIsPlaceholder
           ? `检测到示例占位符密钥（${snap.claudeAuthSource}），尚未填写真实 API Key`
           : "未检测到 Claude 登录态或 ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN",
-        fix: `复制 .env.example 为 .env 并填入 ANTHROPIC_BASE_URL 与 ANTHROPIC_AUTH_TOKEN（支持 Anthropic / DeepSeek / 智谱 / MiniMax / Kimi 等兼容 API）${altText}`,
+        fix: `复制 .env.example 为 .env 并填入 ANTHROPIC_BASE_URL 与 ANTHROPIC_AUTH_TOKEN（支持 Anthropic / DeepSeek / 智谱 / MiniMax 等兼容 API，详见 INSTALL-GUIDE.html）${altText}`,
       });
     }
 
@@ -607,17 +614,18 @@ async function probeSystem(): Promise<StaticProbeSnapshot> {
   }
   const sandboxImage = String(process.env.SANDBOX_IMAGE || sandboxRaw.image || "claude-sandbox:3");
   const sandboxBaseUrl = String(process.env.SANDBOX_BASE_URL || sandboxRaw.baseUrl || "").trim();
-  const sandboxKey = String(
-    process.env.SANDBOX_UPSTREAM_AUTH_TOKEN ||
-      sandboxRaw.upstreamAuthToken ||
-      sandboxRaw.authToken ||
-      "",
-  ).trim();
-  const sandboxKeyIsPlaceholder = isPlaceholderSecret(sandboxKey);
   // 若 baseUrl 指向本机代理（host.docker.internal / 127.0.0.1），允许使用占位 token
   const isLocalGateway = /^https?:\/\/(?:host\.docker\.internal|127\.0\.0\.1|localhost)(?::\d+)?/i.test(
     sandboxBaseUrl,
   );
+  // 非本地网关时严禁回退读 authToken（其默认示例值 sandbox-placeholder-token 不是上游真密钥）
+  const sandboxKey = String(
+    process.env.SANDBOX_UPSTREAM_AUTH_TOKEN ||
+      sandboxRaw.upstreamAuthToken ||
+      (isLocalGateway ? sandboxRaw.authToken : "") ||
+      "",
+  ).trim();
+  const sandboxKeyIsPlaceholder = isPlaceholderSecret(sandboxKey);
   const sandboxKeyConfigured = Boolean(sandboxKey) || isLocalGateway;
 
   let dockerReady = false;
@@ -723,10 +731,14 @@ async function runSmokeTests(
   opts: DoctorModeOptions,
 ): Promise<DoctorCheck[]> {
   const results: DoctorCheck[] = [];
-  // 清理嵌套环境变量，模拟真实启动环境
+  // 清理嵌套环境变量（含无下划线的 CLAUDECODE），模拟真实启动环境
   const savedEnv: Record<string, string | undefined> = {};
   for (const k of Object.keys(process.env)) {
-    if ((k.startsWith("CLAUDE_") && k !== "CLAUDE_CODE_PATH") || k.startsWith("ORCA_")) {
+    if (
+      k === "CLAUDECODE" ||
+      (k.startsWith("CLAUDE_") && k !== "CLAUDE_CODE_PATH") ||
+      k.startsWith("ORCA_")
+    ) {
       savedEnv[k] = process.env[k];
       delete process.env[k];
     }
@@ -741,7 +753,9 @@ async function runSmokeTests(
         ? snap.config.antigravityModel || DEFAULT_ANTIGRAVITY_MODEL
         : snap.localBackend === "grok"
           ? snap.config.grokModel || DEFAULT_GROK_MODEL
-          : snap.config.model;
+          : snap.localBackend === "claude"
+            ? snap.config.model
+            : "";
     const r = await askBackend(snap.localBackend, prompt, {
       model: smokeModel,
       reasoningEffort: snap.config.grokReasoningEffort || DEFAULT_GROK_REASONING_EFFORT,
@@ -783,7 +797,7 @@ async function runSmokeTests(
     }
   }
 
-  if (opts.full || snap.config.sandboxMode === true) {
+  if ((opts.full || snap.config.sandboxMode === true) && snap.config.defaultPolicy?.backend !== "openai-api") {
     if (!snap.dockerReady || !snap.sandboxImageBuilt || !snap.sandboxBaseUrlConfigured) {
       results.push({
         id: "smoke_sandbox",

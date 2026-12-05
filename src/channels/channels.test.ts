@@ -7,6 +7,7 @@ import {
   createInvite,
   extractInviteCodeFromText,
   formatCanonicalChannelUserId,
+  isInviteAllowedForConfig,
   listInvites,
   redeemInvite,
   revokeInvite,
@@ -86,6 +87,25 @@ test("createInvite / redeemInvite / revokeInvite 完整覆盖单次核销、幂�
     if (!rExp.ok) assert.equal(rExp.reason, "expired");
 
     // 撤销码被拒绝
+    // 撤销码被拒绝（即使同一用户之前已核销过也不得绕过）
+    assert.equal(revokeInvite(inv.code, dir), true);
+    const rRevSame = redeemInvite(inv.code, {
+      platform: "telegram",
+      externalUserId: "9001",
+      stateDir: dir,
+      now: t0,
+    });
+    assert.equal(rRevSame.ok, false);
+    if (!rRevSame.ok) assert.equal(rRevSame.reason, "revoked");
+
+    // 单人无沙箱模式禁止生成/核销邀请码（纯对话 openai-api 除外）
+    assert.equal(isInviteAllowedForConfig({ sandboxMode: false }), false);
+    assert.equal(isInviteAllowedForConfig({ sandboxMode: true }), true);
+    assert.equal(
+      isInviteAllowedForConfig({ sandboxMode: false, defaultPolicy: { backend: "openai-api" } }),
+      true,
+    );
+
     const revInv = createInvite({ ttlHours: 24, stateDir: dir, now: t0 });
     assert.equal(revokeInvite(revInv.code, dir), true);
     const rRev = redeemInvite(revInv.code, {

@@ -148,7 +148,7 @@ export async function startFeishuChannel(opts: {
               stateDir: opts.stateDir,
             });
             await sink.sendText(
-              `${bundle.shareText}\n\n（多平台高清二维码与离线邀请卡已保存至本机管理目录，也可在管理后台或命令行 npm run invite 查看）`,
+              `${bundle.shareText}\n\n（多平台高清二维码与离线邀请卡 invite-card.html 已保存至本机状态目录；也可在电脑运行 npm run invite 或访问后台 /api/invites 查看）`,
             );
           },
         };
@@ -178,7 +178,11 @@ export async function startFeishuChannel(opts: {
     loggerLevel: lark.LoggerLevel.warn,
   });
 
-  void wsClient.start({ eventDispatcher: dispatcher });
+  void Promise.resolve(wsClient.start({ eventDispatcher: dispatcher })).catch((err) => {
+    console.error(
+      `⚠️ [飞书] WebSocket 长连接启动异常：${err instanceof Error ? err.message : err}`,
+    );
+  });
   console.log(
     `✅ [飞书] 官方 WebSocket 长连接已启动（AppID: ${appId}，域: ${domainKey === "lark" ? "Lark" : "飞书"}）`,
   );

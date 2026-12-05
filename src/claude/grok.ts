@@ -215,7 +215,7 @@ function cleanChildEnv(exe: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value === undefined) continue;
-    if (key.startsWith("CLAUDE_") || key.startsWith("ORCA_")) continue;
+    if (key === "CLAUDECODE" || key.startsWith("CLAUDE_") || key.startsWith("ORCA_")) continue;
     env[key] = value;
   }
   const grokHome = resolveGrokHome(exe, env);

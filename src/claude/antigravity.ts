@@ -177,7 +177,7 @@ function cleanChildEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [k, v] of Object.entries(process.env)) {
     if (v === undefined) continue;
-    if (k.startsWith("CLAUDE_") || k.startsWith("ORCA_")) continue;
+    if (k === "CLAUDECODE" || k.startsWith("CLAUDE_") || k.startsWith("ORCA_")) continue;
     env[k] = v;
   }
   return env;

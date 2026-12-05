@@ -93,9 +93,11 @@ export async function askOpenAiApi(
   }
 
   const rawModel = (opts.model || "").trim();
-  const model =
-    process.env.OPENAI_MODEL?.trim() ||
-    (rawModel && !/^claude-/i.test(rawModel) ? rawModel : DEFAULT_OPENAI_MODEL);
+  const explicitNonClaude =
+    rawModel && !/^(?:claude-|sonnet(?:\[|$)|opus(?:\[|$)|haiku(?:\[|$)|opusplan$)/i.test(rawModel)
+      ? rawModel
+      : "";
+  const model = explicitNonClaude || process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
 
   const timeoutEnv = Number(process.env.OPENAI_TIMEOUT_MS || 0);
   const timeoutMs =
