@@ -331,9 +331,16 @@ test("直连引擎切换：全局与个人覆盖校验、落盘与审计", async
   assert.equal(validateBackend("antigravity"), "antigravity");
   assert.equal(validateBackend("claude"), "claude");
   assert.equal(validateBackend("grok"), "grok");
+  assert.equal(validateBackend("codex"), "codex");
+  assert.equal(validateBackend("gemini"), "gemini");
+  assert.equal(validateBackend("opencode"), "opencode");
+  assert.equal(validateBackend("hermes"), "hermes");
+  assert.equal(validateBackend("cursor"), "cursor");
+  assert.equal(validateBackend("openai-api"), "openai-api");
+  assert.equal(validateBackend("custom"), "custom");
   assert.equal(validateBackend(""), null);
   assert.equal(validateBackend(null), null);
-  assert.throws(() => validateBackend("gemini"), AdminError);
+  assert.throws(() => validateBackend("unknown-agent"), AdminError);
 
   const ctx = setup({ trustedUsers: ["u1"] });
   assert.equal(effectivePolicy(readConfigFile(ctx.configPath), "u1").backend, "claude");
@@ -374,8 +381,11 @@ test("直连引擎切换：全局与个人覆盖校验、落盘与审计", async
     () => updateLocalBackend({ localBackend: "invalid" }, opts(ctx)),
     AdminError,
   );
-  await assert.rejects(
-    () => updateLocalBackend({ localBackend: "grok" }, opts(ctx)),
-    AdminError,
-  );
+  const codexGlobal = await updateLocalBackend({ localBackend: "codex" }, opts(ctx));
+  assert.equal(codexGlobal.changed, true);
+  assert.equal(readConfigFile(ctx.configPath).localBackend, "codex");
+  assert.equal(effectivePolicy(readConfigFile(ctx.configPath), "u1").backend, "codex");
+  // 普通沙箱用户未单独覆盖时仍走 Docker（claude）
+  const ctxFresh = setup({ trustedUsers: ["u1"], localBackend: "codex" });
+  assert.equal(effectivePolicy(readConfigFile(ctxFresh.configPath), "u2").backend, "claude");
 });

@@ -10,11 +10,13 @@
  *   npm run config -- --cwd /path/to/dir            # Set working directory
  *   npm run config -- --multi-turn true             # Enable multi-turn conversations
  *   npm run config -- --sandbox-mode true           # Enable/disable Docker multi-user sandbox
- *   npm run config -- --local-backend claude        # Set default local backend (claude/antigravity/grok)
- *   npm run config -- --allowed-users id1,id2       # Set allowed WeChat user IDs (comma-separated)
- *   npm run config -- --trusted-users id1           # Set trusted admin WeChat user IDs (comma-separated)
+ *   npm run config -- --local-backend auto          # 自动识别当前/本机可用智能体
+ *   npm run config -- --local-backend claude        # 手动指定引擎 (claude/antigravity/grok/codex/gemini/opencode/hermes/cursor/openai-api/custom)
+ *   npm run config -- --allowed-users id1,id2       # Set allowed user IDs (comma-separated)
+ *   npm run config -- --trusted-users id1           # Set trusted admin user IDs (comma-separated)
  */
-import { loadConfig, saveConfig, type LocalBackend, type PermissionMode } from "./store.js";
+import { ALL_LOCAL_BACKENDS, loadConfig, saveConfig, type LocalBackend, type PermissionMode } from "./store.js";
+import { detectInstalledAgents } from "./agents/detect.js";
 
 /** Full model IDs */
 const KNOWN_MODELS = [
@@ -46,7 +48,7 @@ const PERMISSION_MODES: { mode: PermissionMode; desc: string }[] = [
 ];
 
 const VALID_MODES = PERMISSION_MODES.map((p) => p.mode);
-const VALID_BACKENDS: LocalBackend[] = ["claude", "antigravity", "grok"];
+const VALID_BACKENDS: readonly LocalBackend[] = ALL_LOCAL_BACKENDS;
 
 function printConfig() {
   const config = loadConfig();
@@ -145,9 +147,19 @@ function main() {
         hasChanges = true;
         break;
       case "--local-backend":
+        if (next === "auto") {
+          const detected = detectInstalledAgents();
+          updates.localBackend = detected.recommended;
+          console.log(
+            `🤖 自动识别引擎：${detected.recommended}（${detected.recommendedReason}）`,
+          );
+          i++;
+          hasChanges = true;
+          break;
+        }
         if (!next || !VALID_BACKENDS.includes(next as LocalBackend)) {
           console.error(`无效的本机引擎: ${next ?? "(空)"}`);
-          console.error(`可用引擎: ${VALID_BACKENDS.join(", ")}`);
+          console.error(`可用引擎: auto, ${VALID_BACKENDS.join(", ")}`);
           process.exit(1);
         }
         updates.localBackend = next;

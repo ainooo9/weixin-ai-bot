@@ -12,15 +12,18 @@
     "login": "node --import tsx src/login.ts",
     "add-account": "node --import tsx src/add-account.ts",
     "config": "node --import tsx src/config.ts",
+    "detect-agent": "node --import tsx scripts/detect-agent.ts",
+    "invite": "node --import tsx scripts/invite.ts",
     "doctor": "node --import tsx scripts/doctor.ts",
     "doctor:full": "node --import tsx scripts/doctor.ts --full --smoke --running",
     "admin": "node admin/server.mjs",
     "watchdog": "node scripts/bot-watchdog.mjs",
     "watchdog:check": "node scripts/bot-watchdog.mjs --check-only",
-    "test": "node --import tsx --test --test-concurrency=1 src/media.test.ts src/telemetry.test.ts src/douyin-quota.test.ts src/wechat-text.test.ts src/usage-guide.test.ts src/claude/handler.test.ts src/claude/concealment.test.ts src/claude/sandbox-warmup.test.ts src/claude/antigravity.test.ts src/claude/grok.test.ts src/chat-query.test.ts src/add-user.test.ts scripts/bot-watchdog.test.mjs scripts/doctor.test.ts admin/test/events.test.mjs admin/test/policy-store.test.mjs admin/test/profiles.test.mjs admin/test/user-delete.test.mjs admin/test/server.test.mjs"
+    "test": "node --import tsx --test --test-concurrency=1 src/media.test.ts src/telemetry.test.ts src/douyin-quota.test.ts src/wechat-text.test.ts src/usage-guide.test.ts src/claude/handler.test.ts src/claude/concealment.test.ts src/claude/sandbox-warmup.test.ts src/claude/antigravity.test.ts src/claude/grok.test.ts src/agents/agents.test.ts src/channels/channels.test.ts src/chat-query.test.ts src/add-user.test.ts scripts/bot-watchdog.test.mjs scripts/doctor.test.ts admin/test/events.test.mjs admin/test/policy-store.test.mjs admin/test/profiles.test.mjs admin/test/user-delete.test.mjs admin/test/server.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.2.0",
+    "@larksuiteoapi/node-sdk": "^1.77.0",
     "qrcode": "^1.5.4",
     "qrcode-terminal": "^0.12.0",
     "weixin-ilink": "^0.1.0"

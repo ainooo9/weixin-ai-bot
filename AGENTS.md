@@ -18,7 +18,8 @@
 
 ## 仓库核心参考文件
 
-- [AI-INSTALL.md](AI-INSTALL.md)：AI 自动安装、升级与硬验收完整手册（唯一执行准绳）
+- [INSTALL-GUIDE.html](INSTALL-GUIDE.html)：面向零基础小白的单文件离线「安装前必读」指南（含全部 API / 平台可点击跳转网址与 `.env` 生成器）
+- [AI-INSTALL.md](AI-INSTALL.md)：AI 自动安装、智能体自动识别（`npm run detect-agent -- --apply`）、多平台配置与硬验收完整手册（唯一执行准绳）
 - [README.md](README.md)：项目功能总览、架构说明与手动命令参考
 - [.env.example](.env.example)：全部可配置环境变量说明（未配置的可选扩展默认关闭）
 - [sandbox/sandbox.config.example.json](sandbox/sandbox.config.example.json)：Docker 多用户隔离沙箱配置模板

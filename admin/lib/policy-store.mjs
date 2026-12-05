@@ -45,7 +45,20 @@ export function validateModelName(value) {
   return model;
 }
 
-/** 执行引擎：null / 空字符串表示清除覆盖（跟随全局）；其余只能是 claude、antigravity 或 grok。 */
+const VALID_BACKENDS = new Set([
+  "claude",
+  "antigravity",
+  "grok",
+  "codex",
+  "gemini",
+  "opencode",
+  "hermes",
+  "cursor",
+  "openai-api",
+  "custom",
+]);
+
+/** 执行引擎：null / 空字符串表示清除覆盖（跟随全局）；其余须在已支持引擎列表中。 */
 export function validateBackend(value) {
   if (value === null || value === undefined) return null;
   if (typeof value !== "string") {
@@ -53,8 +66,8 @@ export function validateBackend(value) {
   }
   const backend = value.trim();
   if (!backend) return null;
-  if (backend !== "claude" && backend !== "antigravity" && backend !== "grok") {
-    throw new AdminError("backend 只能是 claude、antigravity 或 grok");
+  if (!VALID_BACKENDS.has(backend)) {
+    throw new AdminError(`backend 只能是 ${[...VALID_BACKENDS].join(" / ")}`);
   }
   return backend;
 }
@@ -201,11 +214,15 @@ export function effectivePolicy(config, userId) {
     ? merged.model.trim()
     : null;
   const effectiveMode = sandboxMode && tier !== "trusted" ? "sandbox" : "local";
+  const cfgBackend =
+    typeof config?.localBackend === "string" && VALID_BACKENDS.has(config.localBackend)
+      ? config.localBackend
+      : "claude";
   const backend =
-    merged.backend === "grok" || merged.backend === "antigravity" || merged.backend === "claude"
+    typeof merged.backend === "string" && VALID_BACKENDS.has(merged.backend)
       ? merged.backend
-      : effectiveMode === "local" && config?.localBackend === "antigravity"
-        ? "antigravity"
+      : effectiveMode === "local"
+        ? cfgBackend
         : "claude";
 
   return {
@@ -574,10 +591,10 @@ function doUpdateLocalBackend(body, opts) {
 
   let nextBackend;
   if ("localBackend" in body) {
-    if (body.localBackend !== "claude" && body.localBackend !== "antigravity") {
-      throw new AdminError("localBackend 只能是 claude 或 antigravity");
+    if (typeof body.localBackend !== "string" || !VALID_BACKENDS.has(body.localBackend.trim())) {
+      throw new AdminError(`localBackend 只能是 ${[...VALID_BACKENDS].join(" / ")}`);
     }
-    nextBackend = body.localBackend;
+    nextBackend = body.localBackend.trim();
   }
   let nextAgyModel;
   let hasAgyModel = false;
@@ -588,7 +605,10 @@ function doUpdateLocalBackend(body, opts) {
 
   const config = readConfigStrict(configPath);
   const next = ensureConfigShape(structuredClone(config));
-  const beforeBackend = config.localBackend === "antigravity" ? "antigravity" : "claude";
+  const beforeBackend =
+    typeof config.localBackend === "string" && VALID_BACKENDS.has(config.localBackend)
+      ? config.localBackend
+      : "claude";
   const beforeAgyModel =
     typeof config.antigravityModel === "string" && config.antigravityModel.trim()
       ? config.antigravityModel.trim()

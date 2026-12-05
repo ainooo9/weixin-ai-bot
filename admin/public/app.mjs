@@ -219,10 +219,21 @@ function userLabelNode(userId, fallback = "") {
   );
 }
 
+const BACKEND_LABELS = {
+  claude: "Claude Code",
+  antigravity: "Antigravity (Gemini)",
+  grok: "Grok (Grok 4.7 Fast)",
+  codex: "Codex CLI",
+  gemini: "Gemini CLI",
+  opencode: "OpenCode CLI",
+  hermes: "Hermes CLI",
+  cursor: "Cursor Agent CLI",
+  "openai-api": "OpenAI 兼容 API",
+  custom: "自定义 CLI",
+};
+
 function backendLabel(backend) {
-  if (backend === "antigravity") return "Antigravity (Gemini)";
-  if (backend === "grok") return "Grok (Grok 4.7 Fast)";
-  return "Claude Code";
+  return BACKEND_LABELS[backend] || "Claude Code";
 }
 
 /** 后台展示用：个人覆盖 → 全局默认 → 路径默认。 */
@@ -593,13 +604,17 @@ function renderHeader() {
       ? "Bot 离线"
       : "无心跳";
 
-  const localBackend = config?.localBackend === "antigravity" ? "antigravity" : "claude";
+  const localBackend = BACKEND_LABELS[config?.localBackend] ? config.localBackend : "claude";
   const topModel =
     config?.defaultModel ||
-    (localBackend === "antigravity" ? config?.antigravityModel : config?.model) ||
+    (localBackend === "antigravity"
+      ? config?.antigravityModel
+      : localBackend === "grok"
+        ? config?.grokModel
+        : config?.model) ||
     "—";
   $("#modelChip").textContent =
-    localBackend === "antigravity" ? `Antigravity · ${topModel}` : `模型 ${topModel}`;
+    localBackend === "claude" ? `模型 ${topModel}` : `${backendLabel(localBackend)} · ${topModel}`;
   const sandboxOn = config?.sandboxMode !== false;
   $("#sandboxChip").textContent = sandboxOn ? "沙箱 开启" : "沙箱 关闭（危险）";
   $("#heartbeatText").textContent =
@@ -620,16 +635,15 @@ function renderModelControls() {
     ? `当前全局默认：${defaultModel}。对所有用户生效（含本机直连）；只想改某些人请用单人覆盖。改完下一条消息生效，不会通知用户。`
     : `未设置全局默认：本机用 ${local}，沙箱用 ${sandbox}。保存后下一条消息生效，不会通知用户。`;
 
-  const localBackend = config.localBackend === "antigravity" ? "antigravity" : "claude";
+  const localBackend = BACKEND_LABELS[config.localBackend] ? config.localBackend : "claude";
   const agyModel = config.antigravityModel || "gemini-4-neon-high";
   const backendSelect = $("#localBackendSelect");
   if (document.activeElement !== backendSelect) backendSelect.value = localBackend;
   const agyInput = $("#agyModelInput");
   if (document.activeElement !== agyInput) agyInput.value = agyModel;
+  const shownModel = localBackend === "antigravity" ? agyModel : local;
   $("#localBackendHint").textContent =
-    localBackend === "antigravity"
-      ? `当前直连引擎：Antigravity（模型 ${agyModel}）。只影响本机直连（trusted）账号，沙箱用户仍走 Docker；下一条消息生效。`
-      : `当前直连引擎：Claude Code（模型 ${local}）。只影响本机直连（trusted）账号，沙箱用户仍走 Docker；下一条消息生效。`;
+    `当前直连引擎：${backendLabel(localBackend)}（模型 ${shownModel}）。只影响本机直连（trusted）账号，外部沙箱用户默认仍走 Docker 强隔离；下一条消息生效。`;
 
   const suggestions = [
     defaultModel,

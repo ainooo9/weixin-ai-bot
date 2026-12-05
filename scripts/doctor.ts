@@ -23,14 +23,19 @@ import {
   type BotConfig,
   type LocalBackend,
 } from "../src/store.js";
-import { askClaude, resolveClaudeExecutable } from "../src/claude/handler.js";
+import { askBackend } from "../src/agents/dispatch.js";
+import { detectInstalledAgents, type AgentDetectionReport } from "../src/agents/detect.js";
+import { getBackendLabel } from "../src/agents/registry.js";
 import {
-  askAntigravity,
+  inspectConfiguredChannels,
+  type ConfiguredChannelSummary,
+} from "../src/channels/qr-bundle.js";
+import { resolveClaudeExecutable } from "../src/claude/handler.js";
+import {
   DEFAULT_ANTIGRAVITY_MODEL,
   resolveAntigravityExecutable,
 } from "../src/claude/antigravity.js";
 import {
-  askGrok,
   DEFAULT_GROK_MODEL,
   DEFAULT_GROK_REASONING_EFFORT,
   resolveGrokExecutable,
@@ -98,6 +103,10 @@ export type StaticProbeSnapshot = {
   adminUrl: string;
   pythonAvailable: boolean;
   ffmpegAvailable: boolean;
+  /** 可选扩展：全智能体探测结果（省略时保持兼容旧单测快照） */
+  agentReport?: AgentDetectionReport;
+  /** 可选扩展：多平台渠道配置汇总 */
+  channels?: ConfiguredChannelSummary[];
 };
 
 export function isPlaceholderSecret(value: string | undefined): boolean {
@@ -221,23 +230,36 @@ export function evaluateStaticChecks(
         },
   );
 
-  // 2. WeChat credentials
-  checks.push(
-    snap.hasCredentials
-      ? {
-          id: "wechat_credentials",
-          label: "微信主账号登录凭证",
-          level: "pass",
-          detail: `已登录（accountId: ${snap.primaryAccountId || "已配置"}）`,
-        }
-      : {
-          id: "wechat_credentials",
-          label: "微信主账号登录凭证",
-          level: "fail",
-          detail: "未找到 credentials.json",
-          fix: "运行 npm run login 并用主管理员微信扫码确认",
-        },
+  // 2. Chat channels credentials (微信 / Telegram / 飞书任一就绪即可)
+  const extraLiveChannels = (snap.channels ?? []).filter(
+    (c) => (c.platform === "telegram" || c.platform === "feishu") && c.enabled,
   );
+  if (snap.hasCredentials) {
+    const extraNames = extraLiveChannels.map((c) => c.name);
+    checks.push({
+      id: "wechat_credentials",
+      label: "微信主账号登录凭证",
+      level: "pass",
+      detail: `已登录（accountId: ${snap.primaryAccountId || "已配置"}）${
+        extraNames.length ? `；同时已启用 ${extraNames.join(" / ")}` : ""
+      }`,
+    });
+  } else if (extraLiveChannels.length > 0) {
+    checks.push({
+      id: "wechat_credentials",
+      label: "聊天平台接入凭证",
+      level: "pass",
+      detail: `已启用 ${extraLiveChannels.map((c) => c.name).join(" / ")}（微信尚未扫码登录，可随时 npm run login 补充）`,
+    });
+  } else {
+    checks.push({
+      id: "wechat_credentials",
+      label: "微信主账号登录凭证",
+      level: "fail",
+      detail: "未找到 credentials.json（且未配置 Telegram / 飞书）",
+      fix: "运行 npm run login 用主管理员微信扫码，或在 .env 中配置 Telegram / 飞书（详见 INSTALL-GUIDE.html）",
+    });
+  }
 
   // 3. config.json & allowlist safety
   const allowed = snap.config.allowedUsers ?? [];
@@ -338,9 +360,33 @@ export function evaluateStaticChecks(
             label: "AI 执行引擎（grok）",
             level: "fail",
             detail: `未检测到 grok（当前可用引擎：${detected.join(", ") || "无"}）`,
-            fix: "安装 Grok CLI 或运行 npm run config -- --local-backend claude",
+            fix: "安装 Grok CLI 或运行 npm run detect-agent -- --apply 自动切换可用引擎",
           },
     );
+  } else {
+    const probed = snap.agentReport?.agents.find((a) => a.id === snap.localBackend);
+    const readyList =
+      snap.agentReport?.agents.filter((a) => a.ready).map((a) => a.id) ?? detected;
+    const label = `AI 执行引擎（${getBackendLabel(snap.localBackend)}）`;
+    if (probed?.ready) {
+      checks.push({ id: "ai_backend_exe", label, level: "pass", detail: probed.detail });
+    } else if (probed?.installed) {
+      checks.push({
+        id: "ai_backend_exe",
+        label,
+        level: "fail",
+        detail: probed.detail,
+        fix: `请先完成 ${snap.localBackend} 登录或在 .env 中补齐对应密钥（详见 INSTALL-GUIDE.html）；或运行 npm run detect-agent -- --apply`,
+      });
+    } else {
+      checks.push({
+        id: "ai_backend_exe",
+        label,
+        level: "fail",
+        detail: `${probed?.detail || `未检测到 ${snap.localBackend}`}（当前已就绪：${readyList.join(", ") || "无"}）`,
+        fix: `安装/配置 ${snap.localBackend}，或运行 npm run detect-agent -- --apply 改用本机已就绪智能体`,
+      });
+    }
   }
 
   // 5. AI backend auth
@@ -498,13 +544,33 @@ export function evaluateStaticChecks(
         },
   );
 
-  // 8. Optional media tools
+  // 8. Optional media tools & multi-channel summary
   checks.push({
     id: "optional_media",
     label: "可选媒体工具（文档提取 / 离线转写）",
     level: snap.pythonAvailable && snap.ffmpegAvailable ? "pass" : "info",
     detail: `Python=${snap.pythonAvailable ? "已装" : "未装"}，ffmpeg=${snap.ffmpegAvailable ? "已装" : "未装"}（不影响核心文字与文件收发）`,
   });
+
+  if (snap.agentReport) {
+    const readyNames = snap.agentReport.agents.filter((a) => a.ready).map((a) => a.id);
+    checks.push({
+      id: "optional_agents",
+      label: "多智能体自动识别（npm run detect-agent）",
+      level: "info",
+      detail: `当前宿主=${snap.agentReport.callerAgent || "普通终端"}；本机已就绪=${readyNames.join(", ") || "暂无"}；推荐=${snap.agentReport.recommended}`,
+    });
+  }
+
+  if (snap.channels) {
+    const enabledNames = snap.channels.filter((c) => c.enabled).map((c) => c.name);
+    checks.push({
+      id: "optional_channels",
+      label: "多平台渠道状态（npm run invite）",
+      level: "info",
+      detail: `已启用：${enabledNames.join("、") || "无"}（可选：微信 / Telegram / 飞书 / QQ 官方入口）`,
+    });
+  }
 
   return checks;
 }
@@ -611,6 +677,10 @@ async function probeSystem(): Promise<StaticProbeSnapshot> {
   const pythonAvailable = commandExistsOnPath(process.platform === "win32" ? "python" : "python3");
   const ffmpegAvailable = commandExistsOnPath("ffmpeg");
   const nodeMajor = Number(process.versions.node.split(".")[0] || 0);
+  const agentReport = detectInstalledAgents();
+  const channels = inspectConfiguredChannels({
+    hasWechatCreds: Boolean(creds?.botToken && creds?.accountId),
+  });
 
   return {
     nodeMajor,
@@ -643,6 +713,8 @@ async function probeSystem(): Promise<StaticProbeSnapshot> {
     adminUrl,
     pythonAvailable,
     ffmpegAvailable,
+    agentReport,
+    channels,
   };
 }
 
@@ -664,37 +736,22 @@ async function runSmokeTests(
   const cwd = fs.existsSync(snap.config.cwd) ? snap.config.cwd : os.tmpdir();
   try {
     const start = Date.now();
-    let reply = "";
-    if (snap.localBackend === "antigravity") {
-      const r = await askAntigravity(prompt, {
-        model: snap.config.antigravityModel || DEFAULT_ANTIGRAVITY_MODEL,
-        maxTurns: 1,
-        systemPrompt: "只用纯文本回复。",
-        cwd,
-        permissionMode: snap.config.permissionMode,
-      });
-      reply = r.text;
-    } else if (snap.localBackend === "grok") {
-      const r = await askGrok(prompt, {
-        model: snap.config.grokModel || DEFAULT_GROK_MODEL,
-        reasoningEffort: snap.config.grokReasoningEffort || DEFAULT_GROK_REASONING_EFFORT,
-        maxTurns: 1,
-        systemPrompt: "只用纯文本回复。",
-        cwd,
-        permissionMode: snap.config.permissionMode,
-        timeoutMs: 90_000,
-      });
-      reply = r.text;
-    } else {
-      const r = await askClaude(prompt, {
-        model: snap.config.model,
-        maxTurns: 1,
-        systemPrompt: "只用纯文本回复。",
-        cwd,
-        permissionMode: snap.config.permissionMode,
-      });
-      reply = r.text;
-    }
+    const smokeModel =
+      snap.localBackend === "antigravity"
+        ? snap.config.antigravityModel || DEFAULT_ANTIGRAVITY_MODEL
+        : snap.localBackend === "grok"
+          ? snap.config.grokModel || DEFAULT_GROK_MODEL
+          : snap.config.model;
+    const r = await askBackend(snap.localBackend, prompt, {
+      model: smokeModel,
+      reasoningEffort: snap.config.grokReasoningEffort || DEFAULT_GROK_REASONING_EFFORT,
+      maxTurns: 1,
+      systemPrompt: "只用纯文本回复。",
+      cwd,
+      permissionMode: snap.config.permissionMode,
+      timeoutMs: 90_000,
+    });
+    const reply = r.text;
     const clean = reply.replace(/\s+/g, " ").trim();
     const ok = Boolean(clean) && !clean.startsWith("⚠️");
     results.push({

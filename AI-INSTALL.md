@@ -72,33 +72,52 @@ npm run doctor -- --full --json
 
 ---
 
-## 第二步：配置 AI 引擎与密钥（三选一，必须真实可用）
+## 第二步：自动连接用户自己的智能体 或 配置 API Key（四选一，必须真实可用）
 
-根据 `npm run doctor` 的结果，帮用户选一条最省事的路线：
+> **把用户当成零基础小白**：**优先复用用户当前正在用的智能体**（免买 Key、免重装）；若需要用户申请 API Key，请直接引导他双击打开仓库根目录的 [INSTALL-GUIDE.html](INSTALL-GUIDE.html)（单文件离线网页，里面所有 API 平台网址**点击即可跳转**，还自带保姆级步骤和 `.env` 一键生成器），用户只需把申请到的 Key 粘贴发给你，**由你代为写入 `.env` 与 `config.json`**。
 
-- **路线 1（最通用、推荐，无需 Claude 订阅）**：
+先运行一次自动识别命令：
+
+```bash
+npm run detect-agent -- --json
+```
+
+根据探测结果帮用户选最省事的路线：
+
+- **路线 1（最省事 · 优先推荐：直接复用用户正在用的智能体）**：
+  - 支持 **Claude Code / Antigravity / Grok / Codex / Gemini CLI / OpenCode / Hermes / Cursor Agent**。
+  - 若 `detect-agent` 显示当前宿主或本机已有就绪引擎（`recommendedReady: true`），直接一键绑定即可：
+    ```bash
+    npm run detect-agent -- --apply
+    ```
+    （或 `npm run config -- --local-backend auto`；也可手动指定 `--local-backend codex | gemini | opencode | hermes | cursor | antigravity | grok | claude`）
+- **路线 2（最通用 · 多人 Docker 强隔离必用：Anthropic 兼容 API Key）**：
   - 复制 `.env.example` 为 `.env`（机器人启动会自动读取 `.env`）。
-  - 请用户提供一个 **Anthropic 或兼容 Anthropic 协议的 API Key**（支持 Anthropic 官方、DeepSeek `https://api.deepseek.com/anthropic`、智谱 GLM、MiniMax、Kimi 等）。
-  - 写入 `.env`：
+  - 请用户按 `INSTALL-GUIDE.html` 提供一个 **Anthropic 官方或兼容 Anthropic 协议的 API Key**（推荐 DeepSeek：`https://platform.deepseek.com/api_keys`，也支持 Anthropic 官方、智谱 GLM、MiniMax 等）。
+  - 由你写入 `.env`：
     ```env
     ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
     ANTHROPIC_AUTH_TOKEN=用户提供的真实Key
     ```
-  - 同步设置对应模型名（例如 DeepSeek 用 `npm run config -- --model deepseek-chat`，Anthropic 用 `claude-sonnet-4-6`）。
-- **路线 2（用户本机已有 Claude 登录态）**：
-  - 若 `doctor` 显示 `ai_backend_auth` 已通过（检测到 `~/.claude/` 登录态或 `settings.json`），直接复用即可。
-- **路线 3（用户本机已装并登录 Antigravity 或 Grok）**：
-  - 切换默认本机引擎：
+  - 同步设置模型与引擎：`npm run config -- --local-backend claude --model deepseek-chat --permission-mode acceptEdits`（Anthropic 用 `claude-sonnet-4-6`）。
+- **路线 3（通用 OpenAI 兼容 API 或本地 Ollama）**：
+  - 适合通义千问、Kimi、硅基流动、OpenAI、OpenRouter 或本地免费 Ollama（`http://127.0.0.1:11434/v1`，免密钥）。
+  - 写入 `.env` 的 `OPENAI_BASE_URL`、`OPENAI_API_KEY`、`OPENAI_MODEL`，并执行：
     ```bash
-    npm run config -- --local-backend antigravity
-    # 或
-    npm run config -- --local-backend grok
+    npm run config -- --local-backend openai-api
+    ```
+- **路线 4（万能自定义命令行智能体）**：
+  - 在 `.env` 设置 `CUSTOM_AGENT_CMD`（支持 `{prompt}` / `{prompt_file}` / `{cwd}` / `{model}` / `{session_id}`，未写时自动走 stdin），并执行：
+    ```bash
+    npm run config -- --local-backend custom
     ```
 
 > **重要避坑**：不要把 `permissionMode` 默认设为 `"auto"`！`"auto"` 仅限 Claude Team/Enterprise 订阅账号使用，普通账号或第三方兼容 API 会直接退出报 `❌ 处理失败`。**请默认设为 `acceptEdits`**（或在用户确认理解风险后设 `bypassPermissions`）：
 > ```bash
 > npm run config -- --permission-mode acceptEdits
 > ```
+>
+> **安全提醒（外部顾客隔离）**：即使用户本机主号直连 Codex / Antigravity / Grok 等个人订阅号，**外部顾客（非 `trustedUsers`）默认仍应走 Docker 一户一容器强隔离**（需要 API Key）。仅当管理员在管理后台或 `userPolicies` 中显式给某人指定了本机 CLI 引擎时，才按“独立工作目录 + `acceptEdits` + 每日配额”软隔离运行，并提醒用户注意个人订阅账号的并发/风控风险。
 
 ---
 
@@ -114,6 +133,18 @@ npm run doctor -- --full --json
    ```bash
    npm run config -- --allowed-users "<主人的 userId>" --trusted-users "<主人的 userId>" --cwd "<用户工作目录>" --multi-turn true
    ```
+
+### 可选：同时接入 Telegram / 飞书 / QQ 官方入口（全部免公网服务器）
+
+询问用户是否顺手开启其他平台（**只用微信可直接跳过**；详细可点击跳转步骤见 `INSTALL-GUIDE.html` 第 3 步）：
+- **Telegram**：在 `.env` 填入 `TELEGRAM_BOT_TOKEN`、`TELEGRAM_BOT_USERNAME`（可选 `TELEGRAM_ADMIN_IDS`）。顾客扫码点 Start 自动核销邀请码开通。
+- **飞书 / Lark**：在 `.env` 填入 `FEISHU_APP_ID`、`FEISHU_APP_SECRET`（国际版加 `FEISHU_DOMAIN=lark`），走官方 WebSocket 长连接，无需公网 IP。
+- **QQ 官方入口位**（零封号风险，不接第三方破解协议）：在 `.env` 填入 `QQ_BOT_QR_URL` 与 `QQ_BOT_NAME`。
+- **一键生成多平台邀请二维码合集**（独立 PNG + 单文件离线 `invite-card.html`）：
+  ```bash
+  npm run invite -- --remark "客户备注"
+  ```
+  （在微信里对 Bot 发 **“添加用户”** 时，也会自动把已启用的 Telegram / 飞书 / QQ 二维码一并发出；发 **“多平台二维码”** 可随时单独生成。）
 
 ---
 

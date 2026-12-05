@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>安装前必读 · 新手小白零门槛指南（WeChat &amp; 多平台 AI Bot）</title>
+<style>
+  :root {
+    --bg: #f4f7fb;
+    --surface: #ffffff;
+    --ink: #111827;
+    --muted: #4b5563;
+    --line: #e2e8f0;
+    --brand: #1d4ed8;
+    --brand-soft: #eff6ff;
+    --ok: #047857;
+    --ok-soft: #ecfdf5;
+    --warn: #b45309;
+    --warn-soft: #fffbeb;
+    --danger: #b91c1c;
+    --danger-soft: #fef2f2;
+    --radius: 16px;
+    --shadow: 0 8px 26px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    line-height: 1.7;
+    font-size: 15px;
+  }
+  a { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  .topnav {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topnav-inner {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 10px 16px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .topnav-brand {
+    font-weight: 800;
+    color: var(--ink);
+    margin-right: 8px;
+    font-size: 14px;
+  }
+  .nav-link {
+    font-size: 13px;
+    color: var(--muted);
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: #f1f5f9;
+  }
+  .nav-link:hover { background: var(--brand-soft); color: var(--brand); text-decoration: none; }
+
+  .container {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+  }
+
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0284c7 100%);
+    color: #fff;
+    border-radius: 22px;
+    padding: 34px 28px;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+    margin-bottom: 24px;
+  }
+  .hero-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .hero-badge {
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.16);
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
+  .hero h1 { margin: 0 0 10px; font-size: 28px; line-height: 1.3; }
+  .hero p.lead { margin: 0 0 20px; font-size: 16px; color: rgba(255, 255, 255, 0.92); max-width: 780px; }
+
+  .prompt-box {
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 14px;
+    padding: 16px 18px;
+  }
+  .prompt-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .prompt-label { font-size: 13px; font-weight: 700; color: #bae6fd; }
+  .prompt-text {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 14px;
+    line-height: 1.65;
+    color: #f8fafc;
+    font-family: inherit;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 0.08s ease, filter 0.12s ease;
+  }
+  .btn:hover { filter: brightness(1.06); text-decoration: none; }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-sky { background: #38bdf8; color: #0f172a; }
+  .btn-green { background: #059669; color: #fff; }
+  .btn-outline { background: #fff; color: var(--brand); border: 1px solid #bfdbfe; }
+  .btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+
+  section.block {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 26px;
+    margin-bottom: 22px;
+    box-shadow: var(--shadow);
+  }
+  .sec-tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--brand);
+    background: var(--brand-soft);
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  section.block h2 { margin: 0 0 8px; font-size: 22px; }
+  section.block h3 { margin: 18px 0 8px; font-size: 17px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 860px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .hero { padding: 24px 18px; }
+    .hero h1 { font-size: 23px; }
+    section.block { padding: 18px; }
+  }
+
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+    background: #fcfdff;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card.recommend { border: 2px solid #2563eb; background: #f8fbff; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .card h4 { margin: 0; font-size: 16px; }
+  .pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .pill-blue { background: var(--brand-soft); color: var(--brand); }
+  .pill-green { background: var(--ok-soft); color: var(--ok); }
+  .pill-amber { background: var(--warn-soft); color: var(--warn); }
+  .pill-gray { background: #f1f5f9; color: #475569; }
+  .card p { margin: 0; font-size: 14px; color: var(--muted); }
+  .steps-mini {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13.5px;
+    color: #334155;
+  }
+  .steps-mini li { margin-bottom: 4px; }
+  .kv {
+    background: #f1f5f9;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    word-break: break-all;
+    color: #0f172a;
+  }
+  .card-foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+
+  .alert {
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin: 14px 0;
+    font-size: 14px;
+    border-left: 4px solid;
+  }
+  .alert-danger { background: var(--danger-soft); border-color: var(--danger); color: #7f1d1d; }
+  .alert-ok { background: var(--ok-soft); border-color: var(--ok); color: #064e3b; }
+  .alert-warn { background: var(--warn-soft); border-color: var(--warn); color: #78350f; }
+  .alert-info { background: var(--brand-soft); border-color: var(--brand); color: #1e3a8a; }
+
+  .gen-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 20px;
+    margin-top: 18px;
+  }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  @media (max-width: 760px) { .form-row { grid-template-columns: 1fr; } }
+  label.field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: #334155; }
+  label.field select, label.field input {
+    padding: 9px 11px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    font-size: 14px;
+    background: #fff;
+    color: var(--ink);
+  }
+  pre.out {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 14px 16px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 10px 0;
+  }
+
+  .check-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .check-list li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 14px;
+  }
+  .check-num {
+    flex: 0 0 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: var(--brand);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 13px;
+  }
+
+  table.simple {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  table.simple th, table.simple td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  table.simple th { background: #f1f5f9; font-weight: 700; }
+
+  details.faq {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
+    background: #fcfdff;
+  }
+  details.faq summary { font-weight: 700; cursor: pointer; font-size: 14.5px; }
+  details.faq p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 28px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<nav class="topnav">
+  <div class="topnav-inner">
+    <span class="topnav-brand">📘 安装前必读</span>
+    <a class="nav-link" href="#overview">30 秒看懂</a>
+    <a class="nav-link" href="#software">1. 必备软件</a>
+    <a class="nav-link" href="#ai-key">2. AI 与 API 申请</a>
+    <a class="nav-link" href="#env-gen">在线生成配置</a>
+    <a class="nav-link" href="#channels">3. 多平台接入</a>
+    <a class="nav-link" href="#verify">4. 安装与验收</a>
+    <a class="nav-link" href="#invite">5. 拉人发二维码</a>
+    <a class="nav-link" href="#faq">常见问题</a>
+  </div>
+</nav>
+
+<main class="container">
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-badges">
+      <span class="hero-badge">单文件离线可看</span>
+      <span class="hero-badge">全程不用敲命令</span>
+      <span class="hero-badge">支持复用你自己的 AI 智能体</span>
+      <span class="hero-badge">微信 · Telegram · 飞书 · QQ 任选</span>
+    </div>
+    <h1>新手小白零门槛安装指南</h1>
+    <p class="lead">
+      你不需要懂代码，也不用背任何命令。<strong>所有能自动干的活，都会由你的 AI 助手全自动帮你做完。</strong>
+      只需点下面的按钮复制 3 句话，发给你常用的 AI（Claude Code / Antigravity / Codex / Grok / Gemini CLI / Cursor / OpenCode / Hermes 等），按它的中文提示扫码或粘贴密钥即可！
+    </p>
+    <div class="prompt-box">
+      <div class="prompt-head">
+        <span class="prompt-label">📋 一键发给你的 AI 助手（全新安装 &amp; 升级修复旧版通用）</span>
+        <button class="btn btn-sky btn-sm" type="button" onclick="copyTextById('mainPrompt', '已复制极简安装提示词！直接粘贴发给你的 AI 即可')">一键复制提示词</button>
+      </div>
+      <pre class="prompt-text" id="mainPrompt">请帮我安装并配置这个全功能多平台 AI Bot（如果我电脑里已有旧版，请直接升级修好）：
+https://github.com/ainooo9/weixin-ai-bot
+
+动手前先完整阅读仓库里的 AI-INSTALL.md，先用大白话告诉我准备做什么和需要我配合什么，再优先识别并复用我当前正在用的智能体（或帮我配置 API Key），完成全部环境搭建、配置和验收。全程不用让我手动敲命令，需要我提供密钥、扫码或确认时再叫我。</pre>
+    </div>
+  </header>
+
+  <!-- OVERVIEW -->
+  <section class="block" id="overview">
+    <span class="sec-tag">30 秒速览</span>
+    <h2>安装前先看懂这 3 件事</h2>
+    <p class="sub">本页为单文件离线指南，所有官网链接<strong>点击即可直接跳转</strong>，先花半分钟了解全貌，心里有底不迷路。</p>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-top"><h4>🤖 它能帮你做什么？</h4><span class="pill pill-blue">一机多平台</span></div>
+        <p>把你电脑上的 AI 助手接到<strong>微信、Telegram、飞书</strong>（及 QQ 官方入口）里随时聊天、发文件、处理文档和语音。</p>
+        <p>你自己用主号直连本机；朋友/同事/顾客扫码后自动进<strong>独立隔离空间</strong>，互不可见，首次聊天还会自动收到使用说明。</p>
+      </div>
+      <div class="card">
+        <div class="card-top"><h4>⚙️ AI 会自动帮你干什么？</h4><span class="pill pill-green">无需你操作</span></div>
+        <ul class="steps-mini">
+          <li>自动下载代码、安装依赖与<strong>内置 Claude 引擎</strong>（不用另装 <code>claude.exe</code>）</li>
+          <li>自动识别你正在用的智能体（Codex / Antigravity / Grok / Gemini 等）</li>
+          <li>自动写安全白名单、启动机器人与本机后台（<code>127.0.0.1:8787</code>）</li>
+          <li>自动跑真对话实测，绿灯通过才交差</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-top"><h4>🙋 全程只需你配合 3 件事</h4><span class="pill pill-amber">约 3–8 分钟</span></div>
+        <ul class="steps-mini">
+          <li><strong>选 AI 来源</strong>：直接复用你已登录的 AI，<em>或者</em> 申请一个 API Key 发给 AI</li>
+          <li><strong>绑聊天软件</strong>：用手机微信扫一次码（或填 Telegram / 飞书配置）</li>
+          <li><strong>确认是否多人用</strong>：要拉朋友/顾客扫码就点装 Docker；只自己用可跳过</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 1: SOFTWARE -->
+  <section class="block" id="software">
+    <span class="sec-tag">第 1 步</span>
+    <h2>电脑必备软件（点击蓝色按钮直达官网下载）</h2>
+    <p class="sub">如果不确定自己装过没有，<strong>可以直接跳过这一步先把上面的提示词发给 AI</strong>，AI 会先自动体检并告诉你缺哪一个；缺了再回来点对应链接安装即可。</p>
+    <div class="grid-2">
+      <div class="card recommend">
+        <div class="card-top"><h4>Node.js（推荐 22 LTS 长期支持版）</h4><span class="pill pill-blue">必需</span></div>
+        <p>用来运行机器人主程序和管理后台。下载安装包后一路点「下一步 / Next」装完即可。</p>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://nodejs.org/zh-cn/download" target="_blank" rel="noopener noreferrer">前往 Node.js 官网下载 ↗</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h4>Git 代码下载工具</h4><span class="pill pill-blue">必需</span></div>
+        <p>用于让 AI 自动从 GitHub 下载和一键升级仓库代码。安装时保持默认选项一路点下一步。</p>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://git-scm.com/downloads" target="_blank" rel="noopener noreferrer">前往 Git 官网下载 ↗</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h4>Docker Desktop（一户一容器强隔离）</h4><span class="pill pill-amber">多人共用必需</span></div>
+        <p><strong>想让朋友/顾客扫码共用时必须安装并打开</strong>（保证别人绝对看不到你电脑文件）。如果你只自己一个人用，可以不装，告诉 AI「我要单人版」即可。</p>
+        <div class="card-foot">
+          <a class="btn btn-outline btn-sm" href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener noreferrer">前往 Docker Desktop 官网下载 ↗</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-top"><h4>Ollama（本机免费离线大模型）</h4><span class="pill pill-gray">完全可选</span></div>
+        <p>如果你不想花钱买云端 API Key、且电脑显卡/内存不错，可用 Ollama 在本机免费跑模型（通过 <code>openai-api</code> 模式直连 <code>http://127.0.0.1:11434/v1</code>）。</p>
+        <div class="card-foot">
+          <a class="btn btn-outline btn-sm" href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">前往 Ollama 官网下载 ↗</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 2: AI & API -->
+  <section class="block" id="ai-key">
+    <span class="sec-tag">第 2 步 · 核心</span>
+    <h2>选择 AI 大脑 &amp; API Key 保姆级申请指南</h2>
+    <p class="sub">下面 <strong>方案 A</strong> 和 <strong>方案 B</strong> 任选一种即可。要给顾客开 Docker 多人强隔离时，请准备一个 <strong>方案 B 的 Anthropic 兼容 API Key</strong>（比如 DeepSeek，充几块钱就能用很久）。</p>
+
+    <div class="alert alert-ok">
+      <strong>💡 方案 A（最省事、免另买 Key）：直接连你正在用的智能体！</strong><br/>
+      本仓库支持 <strong>10 种引擎</strong>：<code>Claude Code</code>、<code>Antigravity</code>、<code>Grok</code>、<code>Codex</code>、<code>Gemini CLI</code>、<code>OpenCode</code>、<code>Hermes</code>、<code>Cursor Agent</code>、<code>OpenAI 兼容 API</code>、<code>自定义 CLI 命令</code>。
+      你把提示词发给哪一个，AI 运行 <code>npm run detect-agent -- --apply</code> 就会自动认出自己并直连，<strong>复用你现有的登录态</strong>！
+      <br/><span style="font-size:13px;opacity:.9">⚠️ 注意：纯网页版（如网页 ChatGPT / 豆包）没有命令行接口，无法直接接管，请使用下方方案 B 申请 API Key。</span>
+    </div>
+
+    <div class="alert alert-danger">
+      <strong>🔒 安全红线（一定要看）：</strong> API Key（密钥）就像你账户的<strong>银行卡密码</strong>！拿到后只发给你自己电脑里的 AI 或填进本机 <code>.env</code> 文件——<strong>绝不要截图发到微信群/朋友圈，绝不要上传到 GitHub！</strong> 若不慎泄露，立刻回到对应平台点击「删除 / 作废」并新建一个。
+    </div>
+
+    <h3>方案 B：主流 API 平台申请直达（全部点击即可跳转，任选 1 家）</h3>
+    <p class="sub">💡 <strong>小白首选推荐 DeepSeek</strong>：国内直接打开、支持微信/支付宝充值、同时兼容 Anthropic 与 OpenAI 协议，本机和 Docker 沙箱都能用！</p>
+
+    <div class="grid-3">
+      <article class="card recommend">
+        <div class="card-top"><h4>DeepSeek 深度求索</h4><span class="pill pill-green">最推荐 · 国内直连</span></div>
+        <p><strong>协议</strong>：Anthropic 兼容（本机 + Docker 通用）</p>
+        <ol class="steps-mini">
+          <li>点下方按钮打开页面，用手机号/微信登录</li>
+          <li>在「充值」页充几元～十几元（按量扣费）</li>
+          <li>点左侧 <strong>API keys → 创建 API key</strong>，随便起个名字（如 <code>bot</code>）</li>
+          <li><strong>立刻点复制</strong>（<code>sk-...</code> 开头，关掉弹窗后无法再看）</li>
+        </ol>
+        <div class="kv">接口地址：<code>https://api.deepseek.com/anthropic</code><br/>模型名：<code>deepseek-chat</code></div>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">打开 DeepSeek 申请 Key ↗</a>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pickPreset('deepseek-anthropic')">填入生成器</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>Anthropic Claude 官方</h4><span class="pill pill-blue">原厂效果最好</span></div>
+        <p><strong>协议</strong>：Anthropic 官方（本机 + Docker 通用）</p>
+        <ol class="steps-mini">
+          <li>点下方按钮登录 Anthropic Console</li>
+          <li>先在 Billing 绑定信用卡并充值（如 $5）</li>
+          <li>进入 <strong>API Keys → Create Key</strong></li>
+          <li>复制 <code>sk-ant-...</code> 开头的整串密钥</li>
+        </ol>
+        <div class="kv">接口地址：<code>https://api.anthropic.com</code><br/>模型名：<code>claude-sonnet-4-6</code></div>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">打开 Anthropic 控制台 ↗</a>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pickPreset('anthropic')">填入生成器</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>智谱 GLM（BigModel）</h4><span class="pill pill-green">国内直连</span></div>
+        <p><strong>协议</strong>：Anthropic / OpenAI 双兼容</p>
+        <ol class="steps-mini">
+          <li>点下方按钮，用手机号注册登录智谱开放平台</li>
+          <li>右上角/左侧进入 <strong>API 密钥 → 添加新的 API Key</strong></li>
+          <li>确认账号有免费额度或已购买资源包</li>
+          <li>点「复制」保存整串密钥</li>
+        </ol>
+        <div class="kv">Anthropic 地址：<code>https://open.bigmodel.cn/api/anthropic</code><br/>OpenAI 地址：<code>https://open.bigmodel.cn/api/paas/v4</code></div>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://open.bigmodel.cn/usercenter/apikeys" target="_blank" rel="noopener noreferrer">打开智谱密钥页 ↗</a>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pickPreset('zhipu')">填入生成器</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>Kimi / Moonshot</h4><span class="pill pill-green">国内直连</span></div>
+        <p><strong>协议</strong>：Anthropic / OpenAI 双兼容</p>
+        <ol class="steps-mini">
+          <li>点下方按钮登录 Moonshot 开放平台</li>
+          <li>进入 <strong>API Key 管理 → 新建 API Key</strong></li>
+          <li>确保账户余额充足后复制 <code>sk-...</code> 密钥</li>
+        </ol>
+        <div class="kv">OpenAI 地址：<code>https://api.moonshot.cn/v1</code><br/>模型示例：<code>moonshot-v1-8k</code> / <code>kimi-k2-0711-preview</code></div>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://platform.moonshot.cn/console/api-keys" target="_blank" rel="noopener noreferrer">打开 Kimi 开放平台 ↗</a>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pickPreset('kimi')">填入生成器</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>MiniMax 开放平台</h4><span class="pill pill-green">国内直连</span></div>
+        <p><strong>协议</strong>：Anthropic / OpenAI 兼容</p>
+        <ol class="steps-mini">
+          <li>点下方按钮登录 MiniMax 开放平台</li>
+          <li>进入 <strong>账户管理 → 接口密钥 → 创建新的密钥</strong></li>
+          <li>立刻复制保存整串密钥</li>
+        </ol>
+        <div class="kv">Anthropic 地址：<code>https://api.minimaxi.com/anthropic</code><br/>模型示例：<code>MiniMax-M1</code> / 按平台最新名填写</div>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://platform.minimaxi.com/user-center/basic-information/interface-key" target="_blank" rel="noopener noreferrer">打开 MiniMax 密钥页 ↗</a>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pickPreset('minimax')">填入生成器</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>阿里云百炼（通义千问）</h4><span class="pill pill-green">国内直连</span></div>
+        <p><strong>协议</strong>：OpenAI 兼容（<code>openai-api</code> 模式）</p>
+        <ol class="steps-mini">
+          <li>点下方按钮，用支付宝/阿里云账号登录百炼</li>
+          <li>右上角头像或左侧点 <strong>API-KEY → 创建我的 API-KEY</strong></li>
+          <li>复制 <code>sk-...</code> 密钥发给 AI</li>
+        </ol>
+        <div class="kv">接口地址：<code>https://dashscope.aliyuncs.com/compatible-mode/v1</code><br/>模型示例：<code>qwen-plus</code></div>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener noreferrer">打开阿里云百炼 ↗</a>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pickPreset('qwen')">填入生成器</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>硅基流动 SiliconFlow</h4><span class="pill pill-green">多国产模型聚合</span></div>
+        <p><strong>协议</strong>：OpenAI 兼容（<code>openai-api</code> 模式）</p>
+        <ol class="steps-mini">
+          <li>点下方按钮登录硅基流动</li>
+          <li>左侧点 <strong>API 密钥 → 新建 API 密钥</strong></li>
+          <li>点击密钥即可一键复制</li>
+        </ol>
+        <div class="kv">接口地址：<code>https://api.siliconflow.cn/v1</code><br/>模型示例：<code>deepseek-ai/DeepSeek-V3</code></div>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://cloud.siliconflow.cn/account/ak" target="_blank" rel="noopener noreferrer">打开硅基流动密钥页 ↗</a>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pickPreset('siliconflow')">填入生成器</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>OpenAI 官方</h4><span class="pill pill-gray">需海外网络</span></div>
+        <p><strong>协议</strong>：OpenAI 官方（<code>openai-api</code> 模式）</p>
+        <ol class="steps-mini">
+          <li>点下方按钮登录 OpenAI Platform</li>
+          <li>点击 <strong>Create new secret key</strong></li>
+          <li>复制 <code>sk-...</code> 密钥并确保有 API 余额</li>
+        </ol>
+        <div class="kv">接口地址：<code>https://api.openai.com/v1</code><br/>模型示例：<code>gpt-4o-mini</code> / <code>gpt-4.1</code></div>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">打开 OpenAI 密钥页 ↗</a>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pickPreset('openai')">填入生成器</button>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>OpenRouter（全球聚合）</h4><span class="pill pill-gray">一站切百种模型</span></div>
+        <p><strong>协议</strong>：OpenAI 兼容（<code>openai-api</code> 模式）</p>
+        <ol class="steps-mini">
+          <li>点下方按钮登录 OpenRouter</li>
+          <li>点击 <strong>Create API Key</strong></li>
+          <li>复制 <code>sk-or-...</code> 密钥</li>
+        </ol>
+        <div class="kv">接口地址：<code>https://openrouter.ai/api/v1</code><br/>模型示例：<code>anthropic/claude-sonnet-4</code></div>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">打开 OpenRouter 密钥页 ↗</a>
+          <button class="btn btn-outline btn-sm" type="button" onclick="pickPreset('openrouter')">填入生成器</button>
+        </div>
+      </article>
+    </div>
+
+    <!-- INTERACTIVE LOCAL GENERATOR -->
+    <div class="gen-box" id="env-gen">
+      <h3 style="margin-top:0">🛠️ 小白免手写：<code>.env</code> 配置一键生成器（纯本机离线运行，绝不联网上传）</h3>
+      <p class="sub" style="margin-bottom:12px">选好你刚申请的平台，把复制的 API Key 贴进来，就能直接生成「写进 <code>.env</code> 的内容」——<strong>你可以直接复制整段发给你电脑上的 AI，让它替你写进文件！</strong></p>
+      <div class="form-row">
+        <label class="field">
+          <span>1. 选择你申请的平台</span>
+          <select id="presetSelect" onchange="applyPreset()">
+            <option value="deepseek-anthropic">DeepSeek（Anthropic 兼容 · 最推荐）</option>
+            <option value="anthropic">Anthropic Claude 官方</option>
+            <option value="zhipu">智谱 GLM（Anthropic 兼容）</option>
+            <option value="minimax">MiniMax（Anthropic 兼容）</option>
+            <option value="kimi">Kimi / Moonshot（OpenAI 兼容）</option>
+            <option value="qwen">阿里云百炼 / 通义千问（OpenAI 兼容）</option>
+            <option value="siliconflow">硅基流动 SiliconFlow（OpenAI 兼容）</option>
+            <option value="openai">OpenAI 官方（OpenAI 兼容）</option>
+            <option value="openrouter">OpenRouter（OpenAI 兼容）</option>
+            <option value="ollama">本地 Ollama（免费离线）</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>2. 粘贴你的真实 API Key</span>
+          <input id="apiKeyInput" type="password" placeholder="在这里粘贴刚复制的密钥（Ollama 可留空）" oninput="renderGenerated()" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>3. 模型名称（已填推荐默认值）</span>
+          <input id="modelInput" type="text" value="deepseek-chat" oninput="renderGenerated()" />
+        </label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;align-items:center;">
+        <button class="btn btn-green btn-sm" type="button" onclick="copyTextById('envOut', '已复制 .env 配置！直接发给你的 AI 或粘贴进仓库根目录 .env')">一键复制 .env 配置</button>
+        <button class="btn btn-outline btn-sm" type="button" onclick="toggleShowKey()">显示 / 隐藏密钥</button>
+        <span id="genHint" style="font-size:12.5px;color:#475569;"></span>
+      </div>
+      <pre class="out" id="envOut"></pre>
+      <p style="margin:6px 0 0;font-size:12.5px;color:#64748b;">
+        💡 <strong>不知道 <code>.env</code> 文件在哪？</strong> 完全不用自己找！直接把上面这段黑框文字粘贴发给你电脑上的 AI，说一句「帮我把这段配置写进 .env 并设置对应引擎和模型」就行。
+      </p>
+    </div>
+  </section>
+
+  <!-- STEP 3: MULTI-CHANNEL -->
+  <section class="block" id="channels">
+    <span class="sec-tag">第 3 步 · 可选多平台</span>
+    <h2>聊天平台接入指南（配了几个，就一起出几个二维码！）</h2>
+    <p class="sub"><strong>不用全配！</strong> 只用微信就只扫微信；如果你同时配置了 Telegram、飞书或 QQ 官方入口，以后发一句<strong>「添加用户」</strong>或<strong>「多平台二维码」</strong>，系统会自动把所有已开启平台的二维码一起发出来，让顾客自己挑顺手的软件扫码。</p>
+
+    <div class="grid-2">
+      <article class="card recommend">
+        <div class="card-top"><h4>💚 微信（默认 · 免申请）</h4><span class="pill pill-green">免公网服务器</span></div>
+        <p><strong>适合</strong>：国内个人/朋友/客户最顺手。每人一个独立微信机器人入口。</p>
+        <ol class="steps-mini">
+          <li>不需要去任何网站注册或填表</li>
+          <li>AI 安装时会自动弹出登录二维码（<code>npm run login</code>）</li>
+          <li>用你的<strong>主管理员手机微信</strong>扫一扫并在手机点确认即可</li>
+        </ol>
+        <p style="font-size:12.5px;color:#64748b;">提示：基于 iLink 协议（非官方公开接口），二维码有效期约 8 分钟。</p>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>✈️ Telegram（最稳最推荐）</h4><span class="pill pill-blue">官方免费 · 免服务器</span></div>
+        <p><strong>适合</strong>：海外或有代理环境。<strong>顾客扫码点 Start 自动开通，连邀请码都不用手打！</strong></p>
+        <ol class="steps-mini">
+          <li>点下方按钮在 Telegram 里打开官方 <strong>@BotFather</strong></li>
+          <li>发消息 <code>/newbot</code> → 按提示先起显示名，再起以 <code>bot</code> 结尾的英文用户名（如 <code>my_ai_helper_bot</code>）</li>
+          <li>BotFather 会回你一串 <strong>HTTP API Token</strong>（形如 <code>123456:ABC-...</code>）</li>
+          <li>把 Token 和用户名发给你的 AI，写进 <code>.env</code> 的 <code>TELEGRAM_BOT_TOKEN</code> 与 <code>TELEGRAM_BOT_USERNAME</code></li>
+        </ol>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">打开 @BotFather 创建机器人 ↗</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>🕊️ 飞书 / Lark（官方长连接）</h4><span class="pill pill-blue">官方免费 · 免服务器</span></div>
+        <p><strong>适合</strong>：办公、团队、同事与客户协作。采用官方 WebSocket 长连接，<strong>不用买云服务器</strong>！</p>
+        <ol class="steps-mini">
+          <li>点下方按钮打开飞书开放平台 → 点<strong>「创建企业自建应用」</strong></li>
+          <li>在「凭证与基础信息」复制 <strong>App ID</strong> 和 <strong>App Secret</strong></li>
+          <li>在「添加应用能力」里开启<strong>「机器人」</strong></li>
+          <li>在「权限管理」搜索并开通：<code>im:message</code>、<code>im:message.p2p_msg:readonly</code>、<code>im:message:send_as_bot</code></li>
+          <li>在「事件与回调 → 事件配置」选择<strong>「使用长连接接收事件」</strong>，添加事件 <code>im.message.receive_v1</code></li>
+          <li>点「版本管理与发布」创建版本并发布（审核通过即生效），把 App ID 和 App Secret 发给 AI</li>
+        </ol>
+        <div class="card-foot">
+          <a class="btn btn-primary btn-sm" href="https://open.feishu.cn/app" target="_blank" rel="noopener noreferrer">打开飞书开放平台（国内） ↗</a>
+          <a class="btn btn-outline btn-sm" href="https://open.larksuite.com/app" target="_blank" rel="noopener noreferrer">Lark 国际版 ↗</a>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><h4>🐧 QQ 官方机器人（安全入口位）</h4><span class="pill pill-amber">零封号风险</span></div>
+        <p><strong>说明</strong>：为保护你的 QQ 号不被风控冻结，本仓库<strong>不内置高风险第三方破解协议</strong>，仅支持填入官方 QQ 开放平台的机器人分享链接，并入多平台二维码合集。</p>
+        <ol class="steps-mini">
+          <li>点下方按钮前往 QQ 开放平台注册并创建官方机器人</li>
+          <li>在后台拿到官方机器人分享链接</li>
+          <li>发给 AI 填入 <code>.env</code> 的 <code>QQ_BOT_QR_URL</code> 与 <code>QQ_BOT_NAME</code> 即可一起出码</li>
+        </ol>
+        <div class="card-foot">
+          <a class="btn btn-outline btn-sm" href="https://q.qq.com/" target="_blank" rel="noopener noreferrer">打开 QQ 开放平台 ↗</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- STEP 4: VERIFY -->
+  <section class="block" id="verify">
+    <span class="sec-tag">第 4 步</span>
+    <h2>看到这 4 个画面，才算彻底装好！</h2>
+    <p class="sub">把页面最顶部的 3 句话提示词发给你的 AI 后，按下面清单核对即可（AI 也会自己跑 <code>npm run doctor:full</code> 强制验收）。</p>
+    <ul class="check-list">
+      <li><span class="check-num">1</span><div><strong>电脑端体检全绿灯</strong>：AI 明确告诉你 <code>npm run doctor:full</code>（单人无 Docker 版为 <code>npm run doctor -- --smoke --running</code>）<strong>0 个失败项</strong>，且真对话测试拿到真实回复。</div></li>
+      <li><span class="check-num">2</span><div><strong>本机管理后台能打开</strong>：在自己电脑浏览器打开 <code>http://127.0.0.1:8787</code>（仅本机能访问，外人打不开），能看到在线心跳与用户权限列表。</div></li>
+      <li><span class="check-num">3</span><div><strong>收到自动使用说明</strong>：在微信（或 Telegram / 飞书）里给机器人发一句 <strong>「你好」</strong>，机器人自动回复一段纯文本使用说明。</div></li>
+      <li><span class="check-num">4</span><div><strong>真 AI 对话正常</strong>：再发一句 <strong>「1+1等于几，只回数字」</strong>，收到回复 <code>2</code>，大功告成！</div></li>
+    </ul>
+  </section>
+
+  <!-- STEP 5: INVITE & COMMANDS -->
+  <section class="block" id="invite">
+    <span class="sec-tag">第 5 步 · 日常使用</span>
+    <h2>怎么拉朋友 / 顾客使用 &amp; 常用口令</h2>
+    <p class="sub">所有通过邀请码或微信“添加用户”接入的外部用户，<strong>默认都是安全隔离档位（绝不会获得你电脑管理员权限）</strong>。</p>
+    <table class="simple">
+      <thead>
+        <tr>
+          <th style="width:220px;">你在聊天里发什么</th>
+          <th>机器人会做什么</th>
+          <th style="width:160px;">谁能用</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>添加用户</strong></td>
+          <td>在微信里生成动态扫码二维码；如果你同时配了 Telegram / 飞书 / QQ 官方入口，会<strong>自动把这些平台的二维码与一次性邀请码一起发给你</strong>，转给顾客任选一个扫！</td>
+          <td>仅管理员（需开启沙箱）</td>
+        </tr>
+        <tr>
+          <td><strong>多平台二维码</strong> 或 <code>/invite</code></td>
+          <td>直接生成一份带一次性邀请码的多平台二维码合集 + 离线选择卡片 <code>invite-card.html</code>（也可在电脑跑 <code>npm run invite</code>）。</td>
+          <td>仅管理员</td>
+        </tr>
+        <tr>
+          <td><strong>/bind INV-XXXXXXXX</strong></td>
+          <td>飞书等平台的新顾客扫码打开机器人后，发送这一句即可自动核销邀请码并开通白名单（Telegram 扫码点 Start 全自动，免手打）。</td>
+          <td>受邀新用户</td>
+        </tr>
+        <tr>
+          <td><strong>使用说明</strong> / <strong>帮助</strong></td>
+          <td>随时重新查看当前账号可用的功能与发文件技巧。</td>
+          <td>所有用户</td>
+        </tr>
+        <tr>
+          <td><strong>新对话</strong> / <code>/reset</code></td>
+          <td>清空当前聊天记忆，重新开始一个新话题。</td>
+          <td>所有用户</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- STEP 6: FAQ -->
+  <section class="block" id="faq">
+    <span class="sec-tag">常见问题</span>
+    <h2>小白遇到问题先看这里</h2>
+    <details class="faq">
+      <summary>1. 需要我单独安装全局 <code>claude.exe</code> 或开通 Claude 付费订阅吗？</summary>
+      <p><strong>完全不需要！</strong> 仓库在 <code>npm install</code> 时已经内置了完整的 Claude Agent SDK 引擎；你既可以复用自己电脑上已有的 Antigravity / Grok / Codex / Gemini CLI / OpenCode / Hermes / Cursor，也可以只填一个几块钱的 DeepSeek / 智谱 / 通义千问 / OpenAI 兼容 API Key。</p>
+    </details>
+    <details class="faq">
+      <summary>2. 机器人回复「🔑 授权失败」或「❌ 处理失败」怎么办？</summary>
+      <p>最常见两个原因：① <code>.env</code> 里的 API Key 没填、多复制了空格、或者账户余额为 0；② <code>permissionMode</code> 被误设成了仅限 Claude Team 订阅可用的 <code>auto</code>（请让 AI 改为 <code>acceptEdits</code> 并重跑 <code>npm run doctor:full</code>）。</p>
+    </details>
+    <details class="faq">
+      <summary>3. 我只想自己一个人用，不想装 Docker Desktop 可以吗？</summary>
+      <p>可以！安装时直接告诉你的 AI：<strong>「我只要自己一个人用，切到单人版，不装 Docker」</strong>。以后哪天想拉朋友扫码共用时，再装 Docker 开启即可。</p>
+    </details>
+    <details class="faq">
+      <summary>4. 国内电脑构建 Docker 沙箱镜像很慢或拉取失败怎么办？</summary>
+      <p>直接把报错发给你的 AI，<code>AI-INSTALL.md</code> 里已经内置了国内加速镜像源命令（<code>--build-arg BASE_IMAGE=docker.m.daocloud.io/library/node:22-slim</code>），AI 会自动帮你切换重试。</p>
+    </details>
+    <details class="faq">
+      <summary>5. 怎么看每个人的用量、改备注名、切模型或踢掉某个用户？</summary>
+      <p>打开本机浏览器访问 <code>http://127.0.0.1:8787</code>，里面是全中文可视化管理后台（支持查看消息量、Token、成本、设置每日限额、按人切换 10 种执行引擎、一键撤销权限），改完下一条消息立即生效、不用重启。</p>
+    </details>
+    <details class="faq">
+      <summary>6. 以后仓库出新功能了，怎么升级？</summary>
+      <p>把页面最顶部<strong>同一段 3 句话提示词</strong>再发给你的 AI 就行！它会自动识别你电脑里已有旧版，先停旧进程 → 拉最新代码 → 补依赖 → 体检验收，<strong>不会删掉你原来的密钥和微信登录记录</strong>。</p>
+    </details>
+  </section>
+
+  <footer>
+    开源仓库：<a href="https://github.com/ainooo9/weixin-ai-bot" target="_blank" rel="noopener noreferrer">https://github.com/ainooo9/weixin-ai-bot</a>（MIT License） ·
+    技术总览：<a href="README.md">README.md</a> ·
+    AI 自动安装手册：<a href="AI-INSTALL.md">AI-INSTALL.md</a>
+  </footer>
+</main>
+
+<div class="toast" id="toast">已复制</div>
+
+<script>
+var PRESETS = {
+  "deepseek-anthropic": {
+    mode: "anthropic",
+    baseUrl: "https://api.deepseek.com/anthropic",
+    model: "deepseek-chat",
+    note: "本机 Claude 内置引擎 + Docker 多人沙箱通用（最推荐）"
+  },
+  "anthropic": {
+    mode: "anthropic",
+    baseUrl: "https://api.anthropic.com",
+    model: "claude-sonnet-4-6",
+    note: "Anthropic 官方，本机 + Docker 多人沙箱通用"
+  },
+  "zhipu": {
+    mode: "anthropic",
+    baseUrl: "https://open.bigmodel.cn/api/anthropic",
+    model: "glm-4.5",
+    note: "智谱 Anthropic 兼容入口，本机 + Docker 通用（模型名可按平台最新修改）"
+  },
+  "minimax": {
+    mode: "anthropic",
+    baseUrl: "https://api.minimaxi.com/anthropic",
+    model: "MiniMax-M1",
+    note: "MiniMax Anthropic 兼容入口，本机 + Docker 通用"
+  },
+  "kimi": {
+    mode: "openai",
+    baseUrl: "https://api.moonshot.cn/v1",
+    model: "moonshot-v1-8k",
+    note: "OpenAI 兼容接口，需配合 --local-backend openai-api"
+  },
+  "qwen": {
+    mode: "openai",
+    baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: "qwen-plus",
+    note: "阿里云百炼 OpenAI 兼容接口，需配合 --local-backend openai-api"
+  },
+  "siliconflow": {
+    mode: "openai",
+    baseUrl: "https://api.siliconflow.cn/v1",
+    model: "deepseek-ai/DeepSeek-V3",
+    note: "硅基流动 OpenAI 兼容接口，需配合 --local-backend openai-api"
+  },
+  "openai": {
+    mode: "openai",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4o-mini",
+    note: "OpenAI 官方接口，需配合 --local-backend openai-api"
+  },
+  "openrouter": {
+    mode: "openai",
+    baseUrl: "https://openrouter.ai/api/v1",
+    model: "anthropic/claude-sonnet-4",
+    note: "OpenRouter 聚合接口，需配合 --local-backend openai-api"
+  },
+  "ollama": {
+    mode: "ollama",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    model: "qwen2.5:7b",
+    note: "本地免费离线模型，无需 API Key（请先运行 ollama pull 对应模型）"
+  }
+};
+
+function showToast(msg) {
+  var el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(function () { el.classList.remove("show"); }, 2400);
+}
+
+function copyText(text, okMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () {
+      showToast(okMsg || "已复制到剪贴板");
+    }, fallback);
+  } else {
+    fallback();
+  }
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand("copy");
+      showToast(okMsg || "已复制到剪贴板");
+    } catch (e) {
+      alert("浏览器限制了自动复制，请手动全选框内文字复制。");
+    }
+    document.body.removeChild(ta);
+  }
+}
+
+function copyTextById(id, okMsg) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  copyText(el.textContent || "", okMsg);
+}
+
+function pickPreset(key) {
+  var sel = document.getElementById("presetSelect");
+  if (sel && PRESETS[key]) {
+    sel.value = key;
+    applyPreset();
+    var target = document.getElementById("env-gen");
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+function applyPreset() {
+  var key = document.getElementById("presetSelect").value;
+  var p = PRESETS[key] || PRESETS["deepseek-anthropic"];
+  document.getElementById("modelInput").value = p.model;
+  renderGenerated();
+}
+
+function toggleShowKey() {
+  var inp = document.getElementById("apiKeyInput");
+  inp.type = inp.type === "password" ? "text" : "password";
+}
+
+function renderGenerated() {
+  var key = document.getElementById("presetSelect").value;
+  var p = PRESETS[key] || PRESETS["deepseek-anthropic"];
+  var rawSecret = (document.getElementById("apiKeyInput").value || "").trim();
+  var secret = rawSecret || "在这里粘贴你的真实密钥";
+  var model = (document.getElementById("modelInput").value || p.model).trim();
+  document.getElementById("genHint").textContent = p.note;
+
+  var lines = [];
+  if (p.mode === "anthropic") {
+    lines.push("# 复制写入仓库根目录 .env 文件（或直接整段发给你的 AI 帮你写入）");
+    lines.push("ANTHROPIC_BASE_URL=" + p.baseUrl);
+    lines.push("ANTHROPIC_AUTH_TOKEN=" + secret);
+    lines.push("");
+    lines.push("# 同步用于 Docker 多人隔离沙箱（可复用同一个 Key）：");
+    lines.push("SANDBOX_BASE_URL=" + p.baseUrl);
+    lines.push("SANDBOX_UPSTREAM_AUTH_TOKEN=" + secret);
+    lines.push("SANDBOX_MODEL=" + model);
+    lines.push("");
+    lines.push("# 告诉 AI 执行的配置命令：");
+    lines.push("# npm run config -- --local-backend claude --model " + model + " --permission-mode acceptEdits");
+  } else if (p.mode === "ollama") {
+    lines.push("# 复制写入仓库根目录 .env 文件（本地 Ollama 免密钥）");
+    lines.push("OPENAI_BASE_URL=" + p.baseUrl);
+    lines.push("OPENAI_MODEL=" + model);
+    lines.push("");
+    lines.push("# 告诉 AI 执行的配置命令：");
+    lines.push("# npm run config -- --local-backend openai-api --model " + model);
+  } else {
+    lines.push("# 复制写入仓库根目录 .env 文件（或直接整段发给你的 AI 帮你写入）");
+    lines.push("OPENAI_BASE_URL=" + p.baseUrl);
+    lines.push("OPENAI_API_KEY=" + secret);
+    lines.push("OPENAI_MODEL=" + model);
+    lines.push("");
+    lines.push("# 告诉 AI 执行的配置命令：");
+    lines.push("# npm run config -- --local-backend openai-api --model " + model);
+  }
+  document.getElementById("envOut").textContent = lines.join("\n");
+}
+
+renderGenerated();
+</script>
+</body>
+</html>

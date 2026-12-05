@@ -17,14 +17,22 @@ import { promisify } from "node:util";
 import { askClaude, type ClaudeOptions, type ClaudeResponse } from "./claude/handler.js";
 import {
   ANTIGRAVITY_SANDBOX_BOUNDARY_PROMPT,
-  askAntigravity,
   DEFAULT_ANTIGRAVITY_MODEL,
 } from "./claude/antigravity.js";
 import {
-  askGrok,
   DEFAULT_GROK_MODEL,
   DEFAULT_GROK_REASONING_EFFORT,
 } from "./claude/grok.js";
+import { askBackend } from "./agents/dispatch.js";
+import { clearApiHistory } from "./agents/openai-api.js";
+import { getBackendLabel, resolveLocalBackend } from "./agents/registry.js";
+import {
+  generateMultiPlatformInviteBundle,
+  inspectConfiguredChannels,
+} from "./channels/qr-bundle.js";
+import { handleExternalChannelMessage } from "./channels/runner.js";
+import { startTelegramChannel } from "./channels/telegram.js";
+import { startFeishuChannel } from "./channels/feishu.js";
 import { applyModelPrivacyPrompt } from "./claude/concealment.js";
 import { toPlainText } from "./wechat-text.js";
 import {
@@ -387,8 +395,7 @@ function makeAccount(creds: Credentials, primary: boolean): AccountContext {
 function loadAccounts(): AccountContext[] {
   const primary = loadCredentials();
   if (!primary) {
-    console.error("未找到登录凭证。请先运行: npm run login");
-    process.exit(1);
+    return [];
   }
 
   const accounts = [makeAccount(primary, true)];
@@ -399,6 +406,75 @@ function loadAccounts(): AccountContext[] {
     accounts.push(makeAccount(extra, false));
   }
   return accounts;
+}
+
+const MULTI_QR_CMD_RE = /^(?:请)?(?:帮我)?(?:生成|发|来)?(?:多平台二维码|多平台邀请|邀请二维码|生成邀请码|添加多平台用户)(?:\s+(.+))?$/;
+
+/** 若同时配置了 Telegram / 飞书 / QQ 官方入口，随微信扫码一起发送多平台二维码供顾客任选。 */
+async function sendCompanionPlatformQrs(
+  client: ILinkClient,
+  fromUser: string,
+  contextToken: string,
+  accountCtx: MessageAccountContext,
+  opts?: { wechatQrPngPath?: string; remark?: string; notifyWhenEmpty?: boolean },
+): Promise<void> {
+  if (!accountCtx.baseUrl || !accountCtx.botToken) return;
+  const channels = inspectConfiguredChannels();
+  const hasOther = channels.some((c) => c.platform !== "wechat" && c.enabled && c.joinUrl);
+  if (!hasOther && !opts?.notifyWhenEmpty) return;
+
+  try {
+    const bundle = await generateMultiPlatformInviteBundle({
+      remark: opts?.remark,
+      createdBy: fromUser,
+      wechatQrPngPath: opts?.wechatQrPngPath,
+      includeWechatSlot: Boolean(opts?.wechatQrPngPath),
+    });
+    const extraItems = bundle.items.filter((i) => i.platform !== "wechat");
+    if (extraItems.length === 0) {
+      if (opts?.notifyWhenEmpty) {
+        await client
+          .sendText(
+            fromUser,
+            `当前仅启用了微信平台（邀请码 ${bundle.invite.code}）。如需同时发出 Telegram / 飞书 / QQ 二维码，请参考仓库 INSTALL-GUIDE.html 在 .env 中填入对应配置后重启。`,
+            contextToken,
+          )
+          .catch(() => {});
+      }
+      return;
+    }
+
+    const outFiles = extraItems
+      .filter((item) => fs.existsSync(item.pngPath))
+      .slice(0, 4)
+      .map((item) => ({
+        path: item.pngPath,
+        name: item.fileName,
+        size: fs.statSync(item.pngPath).size,
+        mediaType: 1 as const,
+      }));
+    if (outFiles.length > 0) {
+      await sendOutboxFiles({
+        baseUrl: accountCtx.baseUrl,
+        token: accountCtx.botToken,
+        toUser: fromUser,
+        contextToken,
+        files: outFiles,
+      });
+    }
+    await client
+      .sendText(
+        fromUser,
+        `同步附上其他已启用平台的二维码（共 ${extraItems.length} 个），顾客用哪个软件就扫哪个：\n\n${bundle.shareText}`,
+        contextToken,
+      )
+      .catch(() => {});
+  } catch (err) {
+    console.error(
+      "  [invite] 生成/发送多平台二维码失败:",
+      err instanceof Error ? err.message : err,
+    );
+  }
 }
 
 /** 配置热加载的共享状态：两个账号轮询都读这一份。 */
@@ -1008,6 +1084,9 @@ async function monitorAddFlow(
     if (first) {
       flow.qrMtime = first.mtimeMs;
       await sendQrToUser(client, fromUser, contextToken, accountCtx, ADD_QR_CAPTION);
+      await sendCompanionPlatformQrs(client, fromUser, contextToken, accountCtx, {
+        wechatQrPngPath: ADD_ACCOUNT_QR_PATH,
+      });
     } else {
       await client
         .sendText(fromUser, "二维码生成得有点慢，稍等一下。", contextToken)
@@ -1767,15 +1846,12 @@ export async function handleMessage(
   // sandboxMode 关闭时，tier=sandbox 的人实际也是本机直连。
   const network = policy.network ?? "gateway";
   const effectiveMode: "sandbox" | "local" = useSandbox ? "sandbox" : "local";
+  const useExplicitSoftSandbox =
+    useSandbox && Boolean(policy.backend) && policy.backend !== "claude";
   const useAntigravitySandbox = useSandbox && policy.backend === "antigravity";
   const useGrokSandbox = useSandbox && policy.backend === "grok";
-  const useDockerSandbox = useSandbox && !useAntigravitySandbox && !useGrokSandbox;
-  const localBackend: LocalBackend =
-    policy.backend === "antigravity" || policy.backend === "claude" || policy.backend === "grok"
-      ? policy.backend
-      : accountCtx.localBackend === "antigravity"
-        ? "antigravity"
-        : "claude";
+  const useDockerSandbox = useSandbox && !useExplicitSoftSandbox;
+  const localBackend: LocalBackend = resolveLocalBackend(policy.backend, accountCtx.localBackend);
   const grokPath = useGrokSandbox || (!useSandbox && localBackend === "grok");
   const antigravityPath = useAntigravitySandbox || (!useSandbox && localBackend === "antigravity");
   // 个人模型 → 当前引擎默认模型；Docker 沙箱没设置时由 launcher 回退到 sandbox.config.json。
@@ -1850,6 +1926,7 @@ export async function handleMessage(
   // Handle reset commands (multi-turn only)
   if (multiTurn && attachments.length === 0 && RESET_COMMANDS.has(text.trim())) {
     clearSessionId(actorId);
+    clearApiHistory(actorId);
     if (useSandbox) {
       try {
         await resetSandboxFor(actorId);
@@ -2044,6 +2121,15 @@ export async function handleMessage(
         await cancelAddFlow(client, fromUser, contextToken);
         return;
       }
+    }
+
+    const multiQrMatch = MULTI_QR_CMD_RE.exec(trimmed);
+    if (multiQrMatch) {
+      await sendCompanionPlatformQrs(client, fromUser, contextToken, accountCtx, {
+        remark: multiQrMatch[1]?.trim(),
+        notifyWhenEmpty: true,
+      });
+      return;
     }
 
     if (isAddUserIntent(trimmed)) {
@@ -2410,14 +2496,12 @@ export async function handleMessage(
     .join("\n\n");
 
   // Attach session ID for multi-turn conversations (按引擎隔离，避免不同引擎的会话 ID 串用)
-  const sessionBackend: LocalBackend = useAntigravitySandbox
-    ? "antigravity"
-    : useGrokSandbox
-      ? "grok"
-      : localBackend;
+  const sessionBackend: LocalBackend = useExplicitSoftSandbox && policy.backend
+    ? resolveLocalBackend(policy.backend, localBackend)
+    : localBackend;
   const baseSystemPrompt = [
     claudeOpts.systemPrompt,
-    useAntigravitySandbox || useGrokSandbox ? ANTIGRAVITY_SANDBOX_BOUNDARY_PROMPT : "",
+    useExplicitSoftSandbox ? ANTIGRAVITY_SANDBOX_BOUNDARY_PROMPT : "",
     buildLocalKnowledgePrompt(useSandbox),
   ]
     .filter(Boolean)
@@ -2435,9 +2519,10 @@ export async function handleMessage(
   try {
     // Send to configured engine
     let response: ClaudeResponse | SandboxResult;
-    if (useAntigravitySandbox) {
+    if (useExplicitSoftSandbox) {
       const cap = policy.dailyReplies ? `${policy.dailyReplies} 次/天` : "不限";
-      console.log(`  📦 Antigravity 沙箱执行（${actorId}）—— 模型: ${effectiveModel}，配额: ${cap}`);
+      const bLabel = getBackendLabel(sessionBackend);
+      console.log(`  📦 ${bLabel} 软隔离执行（${actorId}）—— 模型: ${effectiveModel}，配额: ${cap}`);
       const quota = await checkSandboxQuota(actorId, policy);
       if (!quota.allowed) {
         response = {
@@ -2451,49 +2536,22 @@ export async function handleMessage(
         };
       } else {
         fs.mkdirSync(workspace.hostRoot, { recursive: true });
-        const agyRes = await withTimeout(
-          askAntigravity(promptText, {
-            ...callOpts,
-            cwd: workspace.hostRoot,
-            permissionMode: "acceptEdits",
-            sandbox: true,
-          }),
-          SANDBOX_TIMEOUT_MS,
-          "沙箱处理",
-        );
-        await recordSandboxUsage(actorId, agyRes.usage);
-        response = agyRes;
-      }
-    } else if (useGrokSandbox) {
-      const cap = policy.dailyReplies ? `${policy.dailyReplies} 次/天` : "不限";
-      console.log(`  📦 Grok 沙箱执行（${actorId}）—— 模型: ${effectiveModel}，配额: ${cap}`);
-      const quota = await checkSandboxQuota(actorId, policy);
-      if (!quota.allowed) {
-        response = {
-          status: "quota_denied",
-          reason: quota.reason,
-          text: quota.reason ?? "今日对话额度已用完，明天零点自动重置。",
-          durationMs: 0,
-          exitCode: 0,
-          stderr: "",
-          model: effectiveModel,
-        };
-      } else {
-        fs.mkdirSync(workspace.hostRoot, { recursive: true });
-        const grokRes = await withTimeout(
-          askGrok(promptText, {
+        const timeoutMs = sessionBackend === "grok" ? GROK_TIMEOUT_MS : SANDBOX_TIMEOUT_MS;
+        const softRes = await withTimeout(
+          askBackend(sessionBackend, promptText, {
             ...callOpts,
             cwd: workspace.hostRoot,
             permissionMode: "acceptEdits",
             sandbox: true,
             reasoningEffort: grokEffort,
-            timeoutMs: GROK_TIMEOUT_MS,
+            timeoutMs,
+            userKey: actorId,
           }),
-          GROK_TIMEOUT_MS + 20_000,
-          "Grok 处理",
+          sessionBackend === "grok" ? GROK_TIMEOUT_MS + 20_000 : SANDBOX_TIMEOUT_MS + 10_000,
+          `${bLabel} 处理`,
         );
-        await recordSandboxUsage(actorId, grokRes.usage);
-        response = grokRes;
+        await recordSandboxUsage(actorId, softRes.usage);
+        response = softRes;
       }
     } else if (useSandbox) {
       const net = policy.network ?? "gateway";
@@ -2504,27 +2562,23 @@ export async function handleMessage(
         SANDBOX_TIMEOUT_MS,
         "沙箱处理",
       );
-    } else if (localBackend === "antigravity") {
-      console.log(`  🔓 本机直连（${actorId}）—— 信任账号，引擎: Antigravity (${effectiveModel})`);
-      response = await withTimeout(
-        askAntigravity(promptText, callOpts),
-        LOCAL_TIMEOUT_MS,
-        "本机处理",
-      );
-    } else if (localBackend === "grok") {
-      console.log(`  🔓 本机直连（${actorId}）—— 信任账号，引擎: Grok (${effectiveModel})`);
-      response = await withTimeout(
-        askGrok(promptText, {
-          ...callOpts,
-          reasoningEffort: grokEffort,
-          timeoutMs: GROK_TIMEOUT_MS,
-        }),
-        GROK_TIMEOUT_MS + 20_000,
-        "Grok 处理",
-      );
-    } else {
+    } else if (localBackend === "claude") {
       console.log(`  🔓 本机直连（${actorId}）—— 信任账号，引擎: Claude Code (${effectiveModel})`);
       response = await withTimeout(askClaude(promptText, callOpts), LOCAL_TIMEOUT_MS, "本机处理");
+    } else {
+      const bLabel = getBackendLabel(localBackend);
+      console.log(`  🔓 本机直连（${actorId}）—— 信任账号，引擎: ${bLabel} (${effectiveModel})`);
+      const timeoutMs = localBackend === "grok" ? GROK_TIMEOUT_MS : LOCAL_TIMEOUT_MS;
+      response = await withTimeout(
+        askBackend(localBackend, promptText, {
+          ...callOpts,
+          reasoningEffort: grokEffort,
+          timeoutMs,
+          userKey: actorId,
+        }),
+        localBackend === "grok" ? GROK_TIMEOUT_MS + 20_000 : LOCAL_TIMEOUT_MS,
+        `${bLabel} 处理`,
+      );
     }
     slowNotice.cancel();
     const queueNote =
@@ -2722,27 +2776,44 @@ export async function handleMessage(
 // --- Main loop ---
 
 async function main() {
-  // 主账号 + 附加账号；accounts.json 不存在时就是单账号，行为和以前完全一样
+  // 主账号 + 附加账号；若仅配置了 Telegram / 飞书，也允许无微信凭证直接启动
   const accounts = loadAccounts();
   const primary = accounts[0];
+  const configuredChannels = inspectConfiguredChannels({ hasWechatCreds: accounts.length > 0 });
+  const hasAnyLiveChannel =
+    accounts.length > 0 ||
+    configuredChannels.some((c) => (c.platform === "telegram" || c.platform === "feishu") && c.enabled);
+  if (!hasAnyLiveChannel) {
+    console.error(
+      "未找到任何已配置的聊天平台。请先运行 npm run login 扫码登录微信，或在 .env 中配置 Telegram / 飞书（详见 INSTALL-GUIDE.html）。",
+    );
+    process.exit(1);
+  }
   const state = new ConfigState();
 
-  console.log("=== 微信 Claude Bot 已启动 ===");
-  console.log(`主账号: ${primary.accountId}`);
-  for (const account of accounts.slice(1)) {
-    console.log(
-      `附加账号: ${account.accountId}${account.ownerUserId ? `（扫码人 ${account.ownerUserId}）` : ""}`,
-    );
+  const activeChannelNames: string[] = [];
+  if (accounts.length > 0) activeChannelNames.push("wechat");
+
+  console.log("=== 全功能多平台 AI Bot 已启动 ===");
+  if (primary) {
+    console.log(`微信主账号: ${primary.accountId}`);
+    for (const account of accounts.slice(1)) {
+      console.log(
+        `微信附加账号: ${account.accountId}${account.ownerUserId ? `（扫码人 ${account.ownerUserId}）` : ""}`,
+      );
+    }
+    console.log(`Base URL: ${primary.baseUrl}`);
+  } else {
+    console.log("微信渠道: 未登录（当前以 Telegram / 飞书模式运行）");
   }
-  console.log(`Base URL: ${primary.baseUrl}`);
   console.log(
-    `本机直连引擎: ${
+    `本机直连引擎: ${getBackendLabel(state.config.localBackend)}（${
       state.config.localBackend === "antigravity"
-        ? `Antigravity（模型 ${state.config.antigravityModel}）`
+        ? `模型 ${state.config.antigravityModel}`
         : state.config.localBackend === "grok"
-          ? `Grok（模型 ${state.config.grokModel}，推理 ${state.config.grokReasoningEffort}）`
-          : `Claude Code（模型 ${state.config.model}）`
-    }`,
+          ? `模型 ${state.config.grokModel}，推理 ${state.config.grokReasoningEffort}`
+          : `模型 ${state.config.model}`
+    }）`,
   );
   console.log(
     `Grok 账号默认: ${state.config.grokModel}，推理 ${state.config.grokReasoningEffort}`,
@@ -2802,6 +2873,7 @@ async function main() {
       grokReasoningEffort: state.config.grokReasoningEffort,
       sandboxMode: state.config.sandboxMode ?? false,
       accounts: accounts.length,
+      channels: [...activeChannelNames],
       version: BOT_VERSION,
     });
 
@@ -2869,9 +2941,33 @@ async function main() {
     state.config.identityAliases ?? {},
   );
 
+  // 启动可选外部平台（Telegram / 飞书 WebSocket 长连接，均免公网服务器）
+  const onExternalMessage = async (
+    incoming: Parameters<typeof handleExternalChannelMessage>[0],
+    sink: Parameters<typeof handleExternalChannelMessage>[1],
+  ) => {
+    const key = `${incoming.platform}:${incoming.externalUserId}`;
+    enqueueForUser(key, async () => {
+      state.reloadIfChanged();
+      await limiter.acquire();
+      try {
+        await handleExternalChannelMessage(incoming, sink);
+      } finally {
+        limiter.release();
+      }
+    });
+  };
+  const tgHandle = await startTelegramChannel({ onMessage: onExternalMessage });
+  if (tgHandle) activeChannelNames.push("telegram");
+  const fsHandle = await startFeishuChannel({ onMessage: onExternalMessage });
+  if (fsHandle) activeChannelNames.push("feishu");
+  writeBeat();
+
   // Graceful shutdown：记下停止事件，别让后台以为 Bot 是突然失联
   const shutdown = (signal: string) => {
     console.log(`\n\n正在关闭（${signal}）...`);
+    tgHandle?.stop();
+    fsHandle?.stop();
     recordEvent({
       type: "bot_stopped",
       pid: process.pid,
@@ -2910,12 +3006,18 @@ async function main() {
     restoreTimer.unref();
   };
 
-  // 每个账号一条长轮询，互不影响
-  await Promise.all(
-    accounts.map((account) =>
-      runAccountLoop(account, accounts, state, noteConnectionRestored),
-    ),
-  );
+  // 每个微信账号一条长轮询，互不影响；若仅开启 Telegram/飞书则保持进程常驻
+  if (accounts.length > 0) {
+    await Promise.all(
+      accounts.map((account) =>
+        runAccountLoop(account, accounts, state, noteConnectionRestored),
+      ),
+    );
+  } else {
+    await new Promise<void>(() => {
+      /* 由 SIGINT / SIGTERM 退出 */
+    });
+  }
 }
 
 /** 一个机器人账号的长轮询循环。 */

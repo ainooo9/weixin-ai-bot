@@ -1,30 +1,37 @@
-# WeChat AI Bot（全功能多用户隔离版）
+# WeChat & 多平台 AI Bot（全功能多智能体隔离版）
 
-基于腾讯 iLink 协议的**全功能微信 AI 机器人**（衍生自 MIT 开源项目 [`crazynomad/weixin-claude-bot`](https://github.com/crazynomad/weixin-claude-bot)）。
+基于腾讯 iLink 协议 + **Telegram / 飞书官方长连接** + **QQ 官方入口**的**全功能多平台 AI 机器人**（核心微信模块衍生自 MIT 开源项目 [`crazynomad/weixin-claude-bot`](https://github.com/crazynomad/weixin-claude-bot)）。
 
-一台电脑即可同时托管**多个微信入口**，支持**本机直连（管理员）+ Docker 一户一容器强隔离沙箱（外部用户）**、**可视化本机管理后台**、**多 AI 引擎按人切换**、**文件/语音/视频收发处理**以及**定时巡检自动恢复守护**。
+一台电脑即可同时托管**多个微信入口、Telegram 与飞书机器人**，支持**自动复用你当前正在用的 AI 智能体（10 种引擎）**、**Docker 一户一容器强隔离沙箱（外部顾客默认）**、**一键同时发出多平台二维码让顾客任选**、**可视化本机管理后台**以及**定时巡检自动恢复守护**。
+
+> 📘 **新手小白安装前必读（双击浏览器离线秒开）**：[INSTALL-GUIDE.html](INSTALL-GUIDE.html)
+> （内含一键复制提示词、**全部 API 平台 / 飞书 / Telegram / 软件下载可点击直达网址**、保姆级 API Key 获取与填写步骤、本地离线 `.env` 配置生成器与常见问题。）
 
 ```text
-微信用户 ──► iLink 协议 ──► weixin-claude-bot（单进程多账号）
-                               ├─ trusted（管理员）──► 本机 Claude Code / Grok / Antigravity
-                               └─ sandbox（普通用户）──► 一次性 Docker 容器 (/work 独立目录)
-                                                           └─► agent-gateway ──► 模型 API（真密钥不进容器）
+微信 / Telegram / 飞书 / QQ ──► 统一消息路由器（白名单 · 邀请码 · 配额 · 自动使用说明）
+                                   ├─ trusted（管理员）──► 自动直连你自己的 Agent
+                                   │                       (Claude / Antigravity / Grok / Codex /
+                                   │                        Gemini CLI / OpenCode / Hermes / Cursor /
+                                   │                        OpenAI 兼容 API / 自定义 CLI)
+                                   └─ sandbox（外部用户）──► 默认 Docker 一次性容器 (/work 独立目录)
+                                                               └─► agent-gateway（真密钥不进容器）
 ```
 
 ---
 
 ## 最省事的装法：把下面这几句话发给你的 AI
 
-不想自己敲命令？把下面这段短提示词复制发给你常用的 AI 助手（**Claude Code / Antigravity / Cursor / Codex / Grok / OpenClaw** 等）即可——不管是全新安装还是升级修复旧版，它都会自己去读仓库手册完成全套搭建与验收：
+不想自己敲命令？把下面这段短提示词复制发给你常用的 AI 助手（**Claude Code / Antigravity / Codex / Grok / Gemini CLI / Cursor / OpenCode / Hermes** 等）即可——不管是全新安装还是升级修复旧版，它都会自己去读仓库手册，**优先识别并连接你当前正在用的智能体**，完成全套搭建与验收：
 
 ```text
-请帮我安装并配置这个微信 AI Bot（如果我电脑里已有旧版，请直接升级修好）：
+请帮我安装并配置这个全功能多平台 AI Bot（如果我电脑里已有旧版，请直接升级修好）：
 https://github.com/ainooo9/weixin-ai-bot
 
-动手前先完整阅读仓库里的 AI-INSTALL.md，先用大白话告诉我准备做什么和需要我配合什么，再按手册完成全部环境搭建、配置和验收。全程不用让我手动敲命令，需要我提供密钥、扫码或确认时再叫我。
+动手前先完整阅读仓库里的 AI-INSTALL.md，先用大白话告诉我准备做什么和需要我配合什么，再优先识别并复用我当前正在用的智能体（或帮我配置 API Key），完成全部环境搭建、配置和验收。全程不用让我手动敲命令，需要我提供密钥、扫码或确认时再叫我。
 ```
 
-> 所有具体命令、环境说明、升级分支、安全红线与硬验收标准都已内置在仓库的 [AI-INSTALL.md](AI-INSTALL.md) 中，并配有主流 AI 自动发现入口（[AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) / [GEMINI.md](GEMINI.md)），无需把长篇指令塞进提示词。
+> 📘 零基础新手先看离线图文页：[INSTALL-GUIDE.html](INSTALL-GUIDE.html)（含全部 API 申请直达超链接与 `.env` 生成器）
+> 🤖 专供 AI 读取的完整手册：[AI-INSTALL.md](AI-INSTALL.md)（配有自动发现入口 [AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) / [GEMINI.md](GEMINI.md)）
 
 ---
 
@@ -36,7 +43,9 @@ https://github.com/ainooo9/weixin-ai-bot
 | **微信内自动发使用说明** | 新用户首次发消息自动下发对应档位的纯文本使用说明（管理员版 / 联网版 / 隔离版，绝不暴露内部参数）；随时发 **“使用说明 / 帮助 / 怎么用”** 可重看 |
 | **Docker 多用户强隔离沙箱** | 外部用户默认每条消息起一个**一次性容器**（`--rm`、`--cap-drop ALL`、`--no-new-privileges`、1GB 内存 / 1 CPU 上限），容器里只有该用户自己的 `/work`，看不到宿主机任何文件；内置 `agent-gateway` 反向代理，真实 API Key 仅留在网关，用户容器内无法获取 |
 | **可视化本机管理后台** | 访问 `http://127.0.0.1:8787`（仅回环、零外部依赖）：查看消息量 / 活跃用户 / 成功率 / Token / 成本 / 24×7 活跃热力图；在线编辑用户白名单、权限档位、联网策略、每日次数/Token 配额、独立模型与备注标签，配置热加载免重启，带审计日志与原子备份 |
-| **多 AI 执行引擎** | 支持本机 **Claude Code**、**Docker 沙箱 Claude**，并可选按用户指定 **Grok CLI** 或 **Antigravity CLI**；微信侧自动转纯文本并内置模型身份隐藏提示 |
+| **多 AI 智能体自动识别（10 种）** | 运行 `npm run detect-agent -- --apply`（或 `--local-backend auto`）自动认出你当前正在使用的 AI 并直连：支持 **Claude Code（内置 SDK）**、**Antigravity**、**Grok**、**Codex**、**Gemini CLI**、**OpenCode**、**Hermes**、**Cursor Agent**、**通用 OpenAI 兼容 API**（DeepSeek / 通义千问 / Kimi / 智谱 / 硅基流动 / OpenRouter / 本地 Ollama）与 **自定义 CLI 命令模板**；支持按人切换并内置模型身份隐藏 |
+| **多平台渠道 &amp; 一键出多码** | 同时支持 **微信（iLink）** + **Telegram（官方免费长轮询，扫码点 Start 自动核销邀请码）** + **飞书/Lark（官方免费 WebSocket 长连接，免公网服务器）** + **QQ 官方机器人安全入口位**（不接易封号的第三方协议）。管理员发 **“添加用户”** / **“多平台二维码”** 或跑 `npm run invite`，自动一次发出所有已启用平台的二维码与单文件离线选择卡片 `invite-card.html`，让顾客任选平台 |
+| **新手小白离线 HTML 指南** | 根目录自带单文件离线 [INSTALL-GUIDE.html](INSTALL-GUIDE.html)，内含全部 API / 平台 / 软件官网可点击直达超链接、保姆级密钥申请填写步骤与纯本地 `.env` 配置生成器 |
 | **文件与音视频收发** | 支持微信图片、文件、语音、视频的加密下载与自动回传（单轮最多 5 个文件、单个 ≤50MB）；内置 Office/PDF 文本提取（`scripts/extract-text.py`）和可选本地离线音视频转写（`scripts/transcribe.py` + `faster-whisper`） |
 | **定时巡检与自动重启守护** | `scripts/bot-watchdog.mjs` 定时校验进程存活、心跳新鲜度与每一个附加账号的轮询状态，自动区分“可重启恢复的断线”与“需重新扫码的登录过期”，离线自动后台无感重启并验证恢复 |
 | **可选本机扩展（默认关闭）** | 支持按环境变量按需启用：个人知识库路径提示（`KNOWLEDGE_BASE_DIR`）、本机微信聊天记录只读查询（`WECHAT_QUERY_SCRIPT`）、抖音评论区导出 Excel（`MONID_BIN`） |
@@ -216,6 +225,18 @@ powershell -ExecutionPolicy Bypass -File scripts\install-watchdog-task.ps1
 │   ├── chat-query.ts           # 可选：受控聊天查询文本解析与格式化
 │   ├── douyin-quota.ts         # 可选：抖音评论抓取每日次数限额
 │   ├── wechat-text.ts          # Markdown → 微信纯文本清洗与分段
+│   ├── agents/                 # 可插拔多智能体层（10 种引擎 + 自动识别宿主 AI）
+│   │   ├── registry.ts         # 引擎注册表与安全解析
+│   │   ├── detect.ts           # 自动识别当前宿主智能体与本机已就绪引擎
+│   │   ├── cli-adapters.ts     # Codex / Gemini CLI / OpenCode / Hermes / Cursor / 自定义 CLI
+│   │   ├── openai-api.ts       # 零依赖通用 OpenAI 兼容 API（含本地多轮记忆）
+│   │   └── dispatch.ts         # 统一引擎调度入口
+│   ├── channels/               # 多平台渠道与一键多码邀请合集
+│   │   ├── invites.ts          # 一次性邀请码生成、过期/撤销与自助白名单开通
+│   │   ├── qr-bundle.ts        # 微信 / Telegram / 飞书 / QQ 独立 PNG + 离线 HTML 选择卡
+│   │   ├── telegram.ts         # Telegram 官方长轮询适配器（免公网服务器）
+│   │   ├── feishu.ts           # 飞书 / Lark 官方 WebSocket 长连接（免公网服务器）
+│   │   └── runner.ts           # 外部渠道统一消息路由（复用白名单/沙箱/配额/使用说明）
 │   └── claude/
 │       ├── handler.ts          # 本机 Claude Agent SDK 调用
 │       ├── sandbox.ts          # Docker 沙箱调用桥接与启动预热
@@ -236,6 +257,8 @@ powershell -ExecutionPolicy Bypass -File scripts\install-watchdog-task.ps1
 │   ├── scripts/seed-demo.mjs   # 演示数据生成器
 │   └── README.md
 ├── scripts/                    # 运维与媒体辅助脚本
+│   ├── detect-agent.ts         # 一键自动识别并绑定当前宿主智能体（npm run detect-agent）
+│   ├── invite.ts               # 一键生成多平台邀请码与二维码合集（npm run invite）
 │   ├── doctor.ts               # 一键环境体检与真对话硬验收门禁（npm run doctor）
 │   ├── bot-watchdog.mjs        # 多账号离线巡检与自动重启守护
 │   ├── install-watchdog-task.ps1 / run-watchdog-hidden.vbs
@@ -245,6 +268,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-watchdog-task.ps1
 │   ├── douyin-comments.py      # 可选：抖音评论并行抓取导出 Excel
 │   └── send-wechat-file.mjs    # 命令行主动给指定微信用户发文件
 ├── docs/                       # 协议教学、架构设计与运维指南
+├── INSTALL-GUIDE.html          # 新手小白「安装前必读」单文件离线指南（含可点击 API 链接与 .env 生成器）
 ├── AGENTS.md                   # 通用 AI 助手自动发现入口（Codex / Cursor / Grok 等）
 ├── CLAUDE.md                   # Claude Code 自动发现入口
 ├── GEMINI.md                   # Antigravity / Gemini CLI 自动发现入口

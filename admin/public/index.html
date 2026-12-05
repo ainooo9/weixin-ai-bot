@@ -175,8 +175,16 @@
         <label class="search">
           <span>本机直连引擎</span>
           <select id="localBackendSelect">
-            <option value="claude">Claude Code</option>
-            <option value="antigravity">Antigravity (Gemini 账号)</option>
+            <option value="claude">Claude Code（内置 SDK / 兼容 API）</option>
+            <option value="antigravity">Antigravity (Google / agy)</option>
+            <option value="grok">Grok CLI</option>
+            <option value="codex">OpenAI Codex CLI</option>
+            <option value="gemini">Google Gemini CLI</option>
+            <option value="opencode">OpenCode CLI</option>
+            <option value="hermes">Hermes CLI</option>
+            <option value="cursor">Cursor Agent CLI</option>
+            <option value="openai-api">通用 OpenAI 兼容 API</option>
+            <option value="custom">自定义 CLI 命令模板</option>
           </select>
         </label>
         <label class="search">
@@ -339,6 +347,13 @@
           <option value="claude">Claude Code / Docker 沙箱</option>
           <option value="antigravity">Antigravity (Gemini 账号)</option>
           <option value="grok">Grok（Grok 4.7 Fast）</option>
+          <option value="codex">OpenAI Codex CLI（软隔离）</option>
+          <option value="gemini">Google Gemini CLI（软隔离）</option>
+          <option value="opencode">OpenCode CLI（软隔离）</option>
+          <option value="hermes">Hermes CLI（软隔离）</option>
+          <option value="cursor">Cursor Agent CLI（软隔离）</option>
+          <option value="openai-api">通用 OpenAI 兼容 API（纯对话）</option>
+          <option value="custom">自定义 CLI 命令模板</option>
         </select>
         <span class="hint" id="fBackendHint">当前实际：—</span>
       </label>

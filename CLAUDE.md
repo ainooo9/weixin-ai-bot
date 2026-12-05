@@ -2,7 +2,7 @@
 
 本仓库是**全功能多用户隔离微信 AI Bot**（基于腾讯 iLink 协议，支持单进程多微信账号、Docker 一户一容器隔离沙箱与本机可视化管理后台 `http://127.0.0.1:8787`）。
 
-> **强制要求**：在执行任何安装、升级、修复、配置或启动命令之前，**必须先完整阅读并严格遵循根目录的 [AI-INSTALL.md](AI-INSTALL.md)**（通用入口说明同步见 [AGENTS.md](AGENTS.md)）。
+> **强制要求**：在执行任何安装、升级、修复、配置或启动命令之前，**必须先完整阅读并严格遵循根目录的 [AI-INSTALL.md](AI-INSTALL.md)**（优先运行 `npm run detect-agent -- --apply` 复用用户当前智能体；需要用户申请 API Key 时请引导其打开单文件离线指南 [INSTALL-GUIDE.html](INSTALL-GUIDE.html)；通用入口见 [AGENTS.md](AGENTS.md)）。
 
 ## 关键摘要（完整步骤与命令以 `AI-INSTALL.md` 为准）
 

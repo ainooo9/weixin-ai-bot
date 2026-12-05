@@ -834,6 +834,53 @@ export function createAdminServer(options = {}) {
       return;
     }
 
+    if (route === "channels") {
+      const hasWechat = fs.existsSync(path.join(stateDir, "credentials.json"));
+      const tgToken = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
+      const tgUser = (process.env.TELEGRAM_BOT_USERNAME || "").trim().replace(/^@/, "");
+      const fsAppId = (process.env.FEISHU_APP_ID || "").trim();
+      const fsSecret = (process.env.FEISHU_APP_SECRET || "").trim();
+      const qqUrl = (process.env.QQ_BOT_QR_URL || "").trim();
+      const isOk = (v) => Boolean(v) && !/^(?:replace_with|your[_-]|xxx+)/i.test(v);
+      sendOk(res, {
+        channels: [
+          { platform: "wechat", name: "微信", enabled: hasWechat },
+          {
+            platform: "telegram",
+            name: "Telegram",
+            enabled: isOk(tgToken),
+            handle: tgUser ? `@${tgUser}` : null,
+          },
+          {
+            platform: "feishu",
+            name: "飞书",
+            enabled: isOk(fsAppId) && isOk(fsSecret),
+            handle: process.env.FEISHU_BOT_NAME?.trim() || (isOk(fsAppId) ? fsAppId : null),
+          },
+          {
+            platform: "qq",
+            name: "QQ（官方入口）",
+            enabled: /^https?:\/\//i.test(qqUrl) && isOk(qqUrl),
+            handle: process.env.QQ_BOT_NAME?.trim() || null,
+          },
+        ],
+      });
+      return;
+    }
+
+    if (route === "invites") {
+      const invFile = path.join(stateDir, "invites.json");
+      let invites = [];
+      try {
+        const parsed = JSON.parse(fs.readFileSync(invFile, "utf8"));
+        if (parsed && Array.isArray(parsed.invites)) invites = parsed.invites;
+      } catch {
+        invites = [];
+      }
+      sendOk(res, { invites });
+      return;
+    }
+
     if (route === "export") {
       const type = searchParams.get("type") || "users";
       const format = searchParams.get("format") || "csv";

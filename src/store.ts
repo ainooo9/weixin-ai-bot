@@ -6,6 +6,9 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { loadDotEnvOnce } from "./env.js";
+import type { LocalBackend } from "./agents/registry.js";
+
+export { ALL_LOCAL_BACKENDS, type LocalBackend } from "./agents/registry.js";
 
 loadDotEnvOnce();
 
@@ -246,8 +249,7 @@ export function setContextToken(userId: string, token: string): void {
  */
 export type PermissionMode = "auto" | "bypassPermissions" | "acceptEdits" | "plan" | "default" | "dontAsk";
 
-/** 执行引擎：claude = Claude Code；antigravity = Antigravity CLI；grok = 本机 Grok CLI。全局默认仍只使用前两个。 */
-export type LocalBackend = "claude" | "antigravity" | "grok";
+/** 执行引擎类型统一由 src/agents/registry.ts 导出（含 claude / antigravity / grok / codex / gemini / opencode / hermes / cursor / openai-api / custom）。 */
 
 /**
  * 单个用户的权限档位。没写到的字段走 defaultPolicy。
@@ -446,8 +448,10 @@ export function setSessionId(
 
 export function clearSessionId(userId: string): void {
   delete sessionCache[userId];
-  delete sessionCache[sessionKey(userId, "antigravity")];
-  delete sessionCache[sessionKey(userId, "grok")];
+  const prefix = `${userId}::`;
+  for (const key of Object.keys(sessionCache)) {
+    if (key.startsWith(prefix)) delete sessionCache[key];
+  }
   ensureDir(STATE_DIR);
   fs.writeFileSync(sessionIdsPath(), JSON.stringify(sessionCache));
 }
