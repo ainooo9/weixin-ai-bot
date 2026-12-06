@@ -1,5 +1,7 @@
 # WeChat & 多平台 AI Bot（全功能多智能体隔离版）
 
+[![Clean Cloud VM Verify](https://github.com/ainooo9/weixin-ai-bot/actions/workflows/clean-vm-verify.yml/badge.svg)](https://github.com/ainooo9/weixin-ai-bot/actions/workflows/clean-vm-verify.yml)
+
 基于腾讯 iLink 协议 + **Telegram / 飞书官方长连接** + **QQ 官方入口**的**全功能多平台 AI 机器人**（核心微信模块衍生自 MIT 开源项目 [`crazynomad/weixin-claude-bot`](https://github.com/crazynomad/weixin-claude-bot)）。
 
 一台电脑即可同时托管**多个微信入口、Telegram 与飞书机器人**，支持**自动复用你当前正在用的 AI 智能体（10 种引擎）**、**Docker 一户一容器强隔离沙箱（外部顾客默认）**、**一键同时发出多平台二维码让顾客任选**、**可视化本机管理后台**以及**定时巡检自动恢复守护**。

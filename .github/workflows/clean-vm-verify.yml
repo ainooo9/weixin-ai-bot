@@ -1,0 +1,55 @@
+name: Clean Cloud VM Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-vm:
+    name: ${{ matrix.label }} (Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows 全新虚拟机
+            node: "22"
+          - os: windows-latest
+            label: Windows 全新虚拟机
+            node: "24"
+          - os: ubuntu-latest
+            label: Linux (Ubuntu) 全新虚拟机
+            node: "22"
+          - os: macos-latest
+            label: macOS 全新虚拟机
+            node: "22"
+
+    steps:
+      - name: 1. 检出公开仓库纯净代码
+        uses: actions/checkout@v4
+
+      - name: 2. 安装纯净 Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: 3. 全新安装依赖（npm ci，含内置 Claude SDK 与飞书 SDK）
+        run: npm ci --no-audit --no-fund
+
+      - name: 4. TypeScript 编译检查（npm run build）
+        run: npm run build
+
+      - name: 5. 运行全量单元测试（npm test）
+        run: npm test
+
+      - name: 6. 云端空白虚拟机端到端验收（detect-agent / doctor / 多平台二维码 / HTML 指南 / 脚本语法）
+        run: node .github/scripts/verify-vm.mjs
