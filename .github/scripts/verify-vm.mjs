@@ -77,9 +77,63 @@ try {
   assert.equal(writtenCfg.localBackend, applied.recommended);
   console.log(`✅ [2/6] detect-agent --apply --json 纯 JSON 写入成功（localBackend=${writtenCfg.localBackend}）`);
 
-  // 3. 确认 doctor --full --json 内置 Claude SDK 引擎为 pass，且准确拦截未配置用户项
+  // 3. 确认 doctor：首次空环境不误报 Docker 红灯 + 单人免 Docker 可 0 失败通过 + --full 准确拦截未配置项
   const doctorState = path.join(tmpRoot, "doctor-state");
   fs.mkdirSync(doctorState, { recursive: true });
+  let firstRunRaw = "";
+  try {
+    firstRunRaw = runNode(["--import", "tsx", "scripts/doctor.ts", "--json"], {
+      HOME: fakeHome,
+      USERPROFILE: fakeHome,
+      WEIXIN_CLAUDE_BOT_HOME: doctorState,
+    });
+  } catch (err) {
+    firstRunRaw = String(err?.stdout || "");
+  }
+  const firstJsonStart = firstRunRaw.indexOf("{");
+  assert.ok(firstJsonStart >= 0, "首次 doctor 未输出 JSON");
+  const firstDoc = JSON.parse(firstRunRaw.slice(firstJsonStart));
+  assert.equal(
+    (firstDoc.checks || []).find((c) => c.id === "sandbox_docker")?.level,
+    "warn",
+    "首次空环境体检不应把未装 Docker 判为 fail",
+  );
+
+  // 模拟单人免 Docker 配好（凭证 + 白名单 + sandboxMode=false + openai-api 密钥），无需 Docker 即可 0 失败通过
+  const liteState = path.join(tmpRoot, "lite-state");
+  fs.mkdirSync(liteState, { recursive: true });
+  fs.writeFileSync(
+    path.join(liteState, "credentials.json"),
+    JSON.stringify({
+      botToken: "ci_dummy_token",
+      accountId: "ci_bot@im.bot",
+      baseUrl: "https://ilinkai.weixin.qq.com",
+      userId: "ci_owner@im.wechat",
+      savedAt: new Date().toISOString(),
+    }),
+  );
+  fs.writeFileSync(
+    path.join(liteState, "config.json"),
+    JSON.stringify({
+      localBackend: "openai-api",
+      sandboxMode: false,
+      permissionMode: "acceptEdits",
+      allowedUsers: ["ci_owner@im.wechat"],
+      trustedUsers: ["ci_owner@im.wechat"],
+      cwd: tmpRoot,
+    }),
+  );
+  const liteRaw = runNode(["--import", "tsx", "scripts/doctor.ts", "--json"], {
+    HOME: fakeHome,
+    USERPROFILE: fakeHome,
+    WEIXIN_CLAUDE_BOT_HOME: liteState,
+    OPENAI_BASE_URL: "https://api.deepseek.com/v1",
+    OPENAI_API_KEY: "ci_valid_demo_key_9f8e7d6c5b4a",
+    OPENAI_MODEL: "deepseek-chat",
+  });
+  const liteDoc = JSON.parse(liteRaw.slice(liteRaw.indexOf("{")));
+  assert.equal(liteDoc.failCount, 0, `单人免 Docker 配置应 0 失败通过，实际：${JSON.stringify(liteDoc.checks)}`);
+
   let docRaw = "";
   try {
     docRaw = runNode(["--import", "tsx", "scripts/doctor.ts", "--full", "--json"], {
@@ -96,9 +150,9 @@ try {
   const doc = JSON.parse(docRaw.slice(jsonStart));
   const exeCheck = (doc.checks || []).find((c) => c.id === "ai_backend_exe");
   assert.equal(exeCheck?.level, "pass", `内置引擎应为 pass，实际：${JSON.stringify(exeCheck)}`);
-  assert.ok(doc.failCount >= 4, `空白环境应拦截待配置项，实际 failCount=${doc.failCount}`);
+  assert.ok(doc.failCount >= 4, `空白环境 --full 应拦截待配置项，实际 failCount=${doc.failCount}`);
   console.log(
-    `✅ [3/6] doctor 体检通过（共 ${doc.checks.length} 项，内置引擎=pass，准确拦截 ${doc.failCount} 项待配置项）`,
+    `✅ [3/6] doctor 体检通过（首次空环境免 Docker 红灯、单人免 Docker 0 失败、--full 准确拦截 ${doc.failCount} 项）`,
   );
 
   // 4. 确认多平台二维码合集（PNG 头 + 单文件离线 invite-card.html）+ 单人无沙箱模式拒绝出码
