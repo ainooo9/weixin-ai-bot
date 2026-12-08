@@ -6,12 +6,12 @@
 
 ## 关键摘要（完整步骤与命令以 `AI-INSTALL.md` 为准）
 
-1. **动手前先解释**：先用大白话向用户说明项目用途、会自动装哪些东西，以及整个过程只需用户配合的 3 件事（AI 密钥或已有登录态、手机微信扫码、Docker Desktop）。
+1. **动手前先解释**：先用大白话向用户说明项目用途、会自动装哪些东西，以及整个过程只需用户配合的 2 件事（AI 密钥或复用本机已有智能体 + 手机微信扫码；单人默认免装 Docker）。
 2. **新装与旧版修复共用流程**：若用户电脑已有旧目录或半成品安装，按 `AI-INSTALL.md` 第一步的「情况 B：旧版升级与修复」执行（先停旧进程再拉代码、装依赖、跑体检），保留原有配置与登录态。
 3. **核心防坑约定**：
    - `npm install` 已内置 Claude Agent SDK 完整引擎，**无需**单独全局安装 `claude.exe`。
    - `permissionMode` 默认设为 `acceptEdits`，**不要**设为 `auto`（仅 Claude Team/Enterprise 订阅可用）。
-   - 默认按**全功能 Docker 沙箱版**安装；未经用户明确同意，禁止关闭 `sandboxMode`。
+   - 默认按**免 Docker 单人轻装版**安装（`--sandbox-mode false`，白名单仅放主人自己），绝不强迫单人用户装 Docker；仅当用户明确要分享给外部陌生人时，再按需启用免 Docker 纯 API 多人模式或 Docker 强隔离沙箱。
 4. **硬验收与安全红线**：
-   - 必须通过 `npm run doctor:full`（退出码 `0`）或用户明确选择单人版后的 `npm run doctor -- --smoke --running`，再完成微信端双验收，否则禁止汇报完工。
+   - 默认单人版必须通过 `npm run doctor:lite`（退出码 `0`）；开启 Docker 多人沙箱版时必须通过 `npm run doctor:full`，再完成微信端双验收，否则禁止汇报完工。
    - 严禁在聊天或日志中打印任何 Token / API Key；`allowedUsers` 禁止留空数组；只有主人自己的 `userId` 可写入 `trustedUsers`。

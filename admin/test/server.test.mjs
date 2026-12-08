@@ -573,7 +573,7 @@ test("后台 API：本机直连引擎全局与个人切换", async (t) => {
 
   const beforeCfg = await (await fetch(`${base}/api/config`)).json();
   assert.equal(beforeCfg.data.localBackend, "claude");
-  assert.equal(beforeCfg.data.antigravityModel, "gemini-4-neon-high");
+  assert.equal(beforeCfg.data.antigravityModel, "gemini-4-neon-medium");
 
   const putGlobal = await fetch(`${base}/api/config/local-backend`, {
     method: "PUT",

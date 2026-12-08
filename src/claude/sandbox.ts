@@ -187,13 +187,88 @@ export async function recordSandboxUsage(
   );
 }
 
+const NON_DOCKER_BACKENDS = new Set([
+  "antigravity",
+  "grok",
+  "codex",
+  "gemini",
+  "opencode",
+  "hermes",
+  "cursor",
+  "openai-api",
+  "custom",
+]);
+
+/** 判断某条策略是否真正依赖 Docker 沙箱（显式指定非 Docker 引擎时不需要拉起 Docker）。 */
+function policyUsesDockerSandbox(
+  userId: string,
+  config: {
+    trustedUsers?: string[];
+    defaultPolicy?: UserPolicy;
+    userPolicies?: Record<string, UserPolicy>;
+  },
+): boolean {
+  if ((config.trustedUsers ?? []).includes(userId)) return false;
+  const merged: UserPolicy = {
+    ...(config.defaultPolicy ?? {}),
+    ...(config.userPolicies?.[userId] ?? {}),
+  };
+  if (merged.tier === "trusted") return false;
+  const backend = typeof merged.backend === "string" ? merged.backend.trim() : "";
+  if (backend && NON_DOCKER_BACKENDS.has(backend)) return false;
+  return true;
+}
+
+/**
+ * 启动时是否需要预热 Docker 沙箱：
+ * - sandboxMode 关闭或显式设置 SKIP_DOCKER_WARMUP=1/true 时直接跳过；
+ * - 白名单内没有任何用户实际走 Docker（全部为管理员或已指定纯 API / 本机 CLI 引擎）时也跳过，
+ *   避免无谓拉起 Docker Desktop 或卡等 2 分钟。
+ */
+export function shouldWarmupDockerSandbox(
+  config: {
+    sandboxMode?: boolean;
+    allowedUsers?: string[];
+    trustedUsers?: string[];
+    defaultPolicy?: UserPolicy;
+    userPolicies?: Record<string, UserPolicy>;
+  },
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (config.sandboxMode !== true) return false;
+  const skip = (env.SKIP_DOCKER_WARMUP || "").trim().toLowerCase();
+  if (skip === "1" || skip === "true") return false;
+
+  const allowed = config.allowedUsers ?? [];
+  if (allowed.length > 0) {
+    return allowed.some((uid) => policyUsesDockerSandbox(uid, config));
+  }
+  const defaultBackend =
+    typeof config.defaultPolicy?.backend === "string"
+      ? config.defaultPolicy.backend.trim()
+      : "";
+  if (defaultBackend && NON_DOCKER_BACKENDS.has(defaultBackend)) return false;
+  return config.defaultPolicy?.tier !== "trusted";
+}
+
 /**
  * 启动预热：等 Docker 就绪，并提前拉起模型网关。
+ * 设置 SKIP_DOCKER_WARMUP=1/true 时直接跳过（免 Docker 启动，不拉起 Docker Desktop）；
  * 旧版 launcher 没有 warmupSandbox 时直接跳过，不影响启动。
  */
 export async function warmupSandbox(opts?: {
   waitMs?: number;
 }): Promise<WarmupResult> {
+  const skip = (process.env.SKIP_DOCKER_WARMUP || "").trim().toLowerCase();
+  if (skip === "1" || skip === "true") {
+    return {
+      ok: false,
+      docker: false,
+      gateway: false,
+      waitedMs: 0,
+      reason: "已设置 SKIP_DOCKER_WARMUP，跳过 Docker 预热",
+    };
+  }
   const mod = await launcher();
   if (typeof mod.warmupSandbox !== "function") {
     return { ok: true, reason: "旧版启动器，跳过预热" };

@@ -69,7 +69,16 @@ test("normalizeCost 优先 total，缺失时汇总 modelUsage，仍无则 null",
 test("classifyFailure 同时识别英文错误与沙箱中文文案", () => {
   assert.equal(classifyFailure(new Error("Request timed out")), "timeout");
   assert.equal(classifyFailure(new Error("quota exceeded")), "quota");
+  assert.equal(
+    classifyFailure(
+      new Error(
+        "API error (status 402 Payment Required): permission-denied: Your team has either used all available credits or reached its monthly spending limit.",
+      ),
+    ),
+    "quota",
+  );
   assert.equal(classifyFailure(new Error("401 unauthorized")), "auth");
+  assert.equal(classifyFailure(new Error("permission-denied: invalid key")), "auth");
   assert.equal(classifyFailure(new Error("ENOENT: not found")), "missing");
   assert.equal(classifyFailure(new Error("Cannot connect to the Docker daemon")), "sandbox");
   assert.equal(classifyFailure(new Error("ECONNREFUSED")), "network");

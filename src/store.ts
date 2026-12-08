@@ -346,9 +346,9 @@ export type BotConfig = {
 const DEFAULT_CONFIG: Required<BotConfig> = {
   model: "claude-sonnet-4-6",
   localBackend: "claude",
-  antigravityModel: "gemini-4-neon-high",
+  antigravityModel: "gemini-4-neon-medium",
   grokModel: "grok-4.7-build-fast",
-  grokReasoningEffort: "xhigh",
+  grokReasoningEffort: "medium",
   maxTurns: 50,
   systemPrompt: "",
   cwd: process.cwd(),

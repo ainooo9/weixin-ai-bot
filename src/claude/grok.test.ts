@@ -20,7 +20,7 @@ const baseOpts: ClaudeOptions = {
   permissionMode: "bypassPermissions",
 };
 
-test("buildGrokArgs 固定 Fast 模型、xhigh，沙箱不给整机权限", () => {
+test("buildGrokArgs 固定 Fast 模型、默认 medium，沙箱不给整机权限", () => {
   const trusted = buildGrokArgs({
     model: "grok-4.7-build-fast",
     reasoningEffort: "nope",
@@ -34,7 +34,7 @@ test("buildGrokArgs 固定 Fast 模型、xhigh，沙箱不给整机权限", () =
   assert.ok(trusted.includes("--model"));
   assert.ok(trusted.includes("grok-4.7-build-fast"));
   assert.ok(trusted.includes("--reasoning-effort"));
-  assert.ok(trusted.includes("xhigh"));
+  assert.ok(trusted.includes("medium"));
   assert.ok(trusted.includes("--no-memory"));
   assert.ok(trusted.includes("--prompt-file"));
   assert.ok(trusted.includes("--system-prompt-file"));

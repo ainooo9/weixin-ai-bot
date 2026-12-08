@@ -11,7 +11,7 @@ import path from "node:path";
 import type { ClaudeOptions, ClaudeResponse } from "./handler.js";
 import { normalizeUsage, type TokenUsage } from "../telemetry.js";
 
-export const DEFAULT_ANTIGRAVITY_MODEL = "gemini-4-neon-high";
+export const DEFAULT_ANTIGRAVITY_MODEL = "gemini-4-neon-medium";
 
 export const ANTIGRAVITY_SANDBOX_BOUNDARY_PROMPT =
   "【工作目录边界】你只能读写当前工作目录及其子目录内的文件，严禁访问、列出、读取或修改当前工作目录以外的任何宿主机文件、系统配置、密钥或环境变量。";

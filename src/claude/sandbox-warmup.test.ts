@@ -74,3 +74,93 @@ test("旧版 launcher 没有 warmupSandbox 时跳过预热", async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("设置 SKIP_DOCKER_WARMUP=1 时跳过预热且不调用 launcher", async () => {
+  const { dir, file } = writeFakeLauncher(`
+    export async function warmupSandbox() {
+      throw new Error("不应该调用 launcher.warmupSandbox");
+    }
+  `);
+  const oldSkip = process.env.SKIP_DOCKER_WARMUP;
+  process.env.SKIP_DOCKER_WARMUP = "1";
+  try {
+    const mod = await importSandboxWith(file, `skip=${Date.now()}`);
+    const result = await mod.warmupSandbox({ waitMs: 5000 });
+    assert.deepEqual(result, {
+      ok: false,
+      docker: false,
+      gateway: false,
+      waitedMs: 0,
+      reason: "已设置 SKIP_DOCKER_WARMUP，跳过 Docker 预热",
+    });
+  } finally {
+    if (oldSkip === undefined) delete process.env.SKIP_DOCKER_WARMUP;
+    else process.env.SKIP_DOCKER_WARMUP = oldSkip;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("shouldWarmupDockerSandbox 仅在真正有 Docker 沙箱用户时返回 true", async () => {
+  const { dir, file } = writeFakeLauncher(`export function resetSandbox() {}`);
+  try {
+    const mod = await importSandboxWith(file, `need=${Date.now()}`);
+    assert.equal(mod.shouldWarmupDockerSandbox({ sandboxMode: false }, {}), false);
+    assert.equal(
+      mod.shouldWarmupDockerSandbox(
+        { sandboxMode: true, allowedUsers: ["u1"], trustedUsers: ["u1"] },
+        {},
+      ),
+      false,
+    );
+    assert.equal(
+      mod.shouldWarmupDockerSandbox(
+        {
+          sandboxMode: true,
+          allowedUsers: ["u1", "u2"],
+          trustedUsers: ["u1"],
+          userPolicies: { u2: { backend: "antigravity" } },
+        },
+        {},
+      ),
+      false,
+    );
+    assert.equal(
+      mod.shouldWarmupDockerSandbox(
+        {
+          sandboxMode: true,
+          allowedUsers: ["u1", "u2"],
+          trustedUsers: ["u1"],
+          defaultPolicy: { backend: "openai-api" },
+        },
+        {},
+      ),
+      false,
+    );
+    assert.equal(
+      mod.shouldWarmupDockerSandbox(
+        {
+          sandboxMode: true,
+          allowedUsers: ["u1", "u2"],
+          trustedUsers: ["u1"],
+          userPolicies: { u2: { tier: "sandbox" } },
+        },
+        {},
+      ),
+      true,
+    );
+    assert.equal(
+      mod.shouldWarmupDockerSandbox(
+        {
+          sandboxMode: true,
+          allowedUsers: ["u1", "u2"],
+          trustedUsers: ["u1"],
+          userPolicies: { u2: { tier: "sandbox" } },
+        },
+        { SKIP_DOCKER_WARMUP: "1" },
+      ),
+      false,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

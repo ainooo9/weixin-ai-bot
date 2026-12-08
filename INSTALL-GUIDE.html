@@ -102,10 +102,10 @@
       <h1>复制下面 3 句话，发给你的 AI 助手</h1>
       <button class="btn btn-sky" type="button" onclick="copyById('mainPrompt', '已复制提示词，直接发给你的 AI')">一键复制提示词</button>
     </div>
-    <pre class="prompt" id="mainPrompt">请帮我安装并配置这个全功能多平台 AI Bot（如果我电脑里已有旧版，请直接升级修好）：
+    <pre class="prompt" id="mainPrompt">请帮我安装并配置这个微信 &amp; 多平台 AI Bot（如果我电脑里已有旧版，请直接升级修好）：
 https://github.com/ainooo9/weixin-ai-bot
 
-动手前先完整阅读仓库里的 AI-INSTALL.md，先用大白话告诉我准备做什么和需要我配合什么，再优先识别并复用我当前正在用的智能体（或帮我配置 API Key），完成全部环境搭建、配置和验收。全程不用让我手动敲命令，需要我提供密钥、扫码或确认时再叫我。</pre>
+动手前先完整阅读仓库里的 AI-INSTALL.md，默认先按免 Docker 单人轻装版给我装好（除非我明确要给外人多人隔离共用，否则不要让我装 Docker），先用大白话告诉我准备做什么和需要我配合什么，再优先识别并复用我当前正在用的智能体（或帮我配置 API Key），完成全部搭建和验收。全程不用让我手动敲命令，需要我提供密钥、扫码或确认时再叫我。</pre>
   </header>
 
   <!-- 1. 软件下载 -->
@@ -124,7 +124,7 @@ https://github.com/ainooo9/weixin-ai-bot
       </div>
       <div class="mini">
         <b>Docker Desktop</b>
-        <span class="tag">多人共用必需 · 单人跳过</span>
+        <span class="tag">可选 · 单人免装（仅多人容器隔离需用）</span>
         <div class="foot"><a class="btn btn-ghost" href="https://www.docker.com/products/docker-desktop/" target="_blank" rel="noopener noreferrer">官网下载 ↗</a></div>
       </div>
       <div class="mini">
@@ -138,7 +138,7 @@ https://github.com/ainooo9/weixin-ai-bot
   <!-- 2. API Key -->
   <section class="box">
     <h2><span class="num">2</span>申请 API Key（任选 1 家，复制密钥发给 AI）</h2>
-    <p class="note ok">✅ 电脑已登录 Claude / Antigravity / Codex / Grok / Gemini / Cursor / OpenCode / Hermes？<strong>单人使用可直接跳过</strong>（多人 Docker 沙箱需填一个 Key）。</p>
+    <p class="note ok">✅ 电脑已登录 Claude / Antigravity / Codex / Grok / Gemini / Cursor / OpenCode / Hermes？<strong>单人免 Docker 可直接跳过</strong>；想 2–5 秒秒回推荐用下方 DeepSeek Key。</p>
     <p class="note warn">🔒 密钥切勿截图、发群或上传 GitHub。</p>
     <div class="tbl-wrap">
       <table>
@@ -367,7 +367,7 @@ function renderEnv() {
     lines.push("SANDBOX_BASE_URL=" + p.url);
     lines.push("SANDBOX_UPSTREAM_AUTH_TOKEN=" + key);
     lines.push("SANDBOX_MODEL=" + model);
-    lines.push("# 下一步（AI自动执行）：npm run config -- --local-backend claude --model " + model + " --permission-mode acceptEdits");
+    lines.push("# 下一步（AI自动执行 · 单人免Docker）：npm run config -- --local-backend claude --model " + model + " --permission-mode acceptEdits --sandbox-mode false");
   } else if (p.mode === "ollama") {
     lines.push("OPENAI_BASE_URL=" + p.url);
     lines.push("OPENAI_MODEL=" + model);

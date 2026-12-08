@@ -241,12 +241,12 @@ function userModelText(user) {
   if (user?.personalModel) return `个人：${user.personalModel}`;
   if (user?.model) return `全局默认：${user.model}`;
   if (user?.backend === "antigravity") {
-    const agy = state.config?.antigravityModel || "gemini-4-neon-high";
+    const agy = state.config?.antigravityModel || "gemini-4-neon-medium";
     return `Antigravity 默认（${agy}）`;
   }
   if (user?.backend === "grok") {
     const grok = state.config?.grokModel || "grok-4.7-build-fast";
-    const effort = state.config?.grokReasoningEffort || "xhigh";
+    const effort = state.config?.grokReasoningEffort || "medium";
     return `Grok 默认（${grok} / ${effort}）`;
   }
   const local = state.config?.localModel || state.config?.model || "—";
@@ -636,7 +636,7 @@ function renderModelControls() {
     : `未设置全局默认：本机用 ${local}，沙箱用 ${sandbox}。保存后下一条消息生效，不会通知用户。`;
 
   const localBackend = BACKEND_LABELS[config.localBackend] ? config.localBackend : "claude";
-  const agyModel = config.antigravityModel || "gemini-4-neon-high";
+  const agyModel = config.antigravityModel || "gemini-4-neon-medium";
   const backendSelect = $("#localBackendSelect");
   if (document.activeElement !== backendSelect) backendSelect.value = localBackend;
   const agyInput = $("#agyModelInput");
@@ -655,13 +655,15 @@ function renderModelControls() {
     agyModel,
     config.model,
     state.health?.sandboxModel,
+    "gemini-4-neon-medium",
+    "gemini-4-neon-low",
     "gemini-4-neon-high",
-    "gemini-4-carbon-medium",
-    "gemini-3.8-flash-medium",
-    "gemini-3.8-flash-low",
+    "gemini-4-carbon-low",
+    "gemini-4-hydrogen-low",
     "claude-opus-4-6",
     "claude-sonnet-4-6",
     "claude-haiku-4-5-20251001",
+    "deepseek-chat",
     "deepseek/deepseek-flash",
   ].filter(Boolean);
   $("#modelSuggestions").replaceChildren(

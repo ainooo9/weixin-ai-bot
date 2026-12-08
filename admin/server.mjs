@@ -204,9 +204,9 @@ function safeConfig(config) {
       typeof config.localBackend === "string" && VALID_BACKENDS.has(config.localBackend)
         ? config.localBackend
         : "claude",
-    antigravityModel: config.antigravityModel || "gemini-4-neon-high",
+    antigravityModel: config.antigravityModel || "gemini-4-neon-medium",
     grokModel: config.grokModel || "grok-4.7-build-fast",
-    grokReasoningEffort: config.grokReasoningEffort || "xhigh",
+    grokReasoningEffort: config.grokReasoningEffort || "medium",
     maxTurns: config.maxTurns ?? null,
     multiTurn: config.multiTurn !== false,
     permissionMode: config.permissionMode ?? null,

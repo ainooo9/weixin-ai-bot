@@ -4,9 +4,9 @@
 > 当用户把本仓库交给你安装时，请严格按本手册完成**完整可运行**的安装与实测验收。
 >
 > **⛔ 铁律（禁止半成品交差）**：
-> 1. **禁止未通过 `npm run doctor` 真对话实测就汇报“安装完成”**。
-> 2. **默认必须按「全功能完整版（含 Docker 多用户隔离沙箱）」安装**；禁止未经用户明确同意就偷偷把 `sandboxMode` 设为 `false` 跳过 Docker（否则微信里发“添加用户”会被安全拦截）。
-> 3. **遇到缺少 API Key、需要扫码或需要用户安装 Docker Desktop 时，必须停下来用大白话明确请用户配合**，绝不带着报错启动机器人敷衍了事。
+> 1. **禁止未通过 `npm run doctor:lite`（或完整版 `npm run doctor:full`）真对话实测就汇报“安装完成”**。
+> 2. **默认按「免 Docker 单人轻装版」安装（0 虚拟机、3 分钟装好即用）**：绝大多数用户只是自己用，**不要强迫用户装 Docker Desktop**！默认只把主人自己放进 `allowedUsers` 和 `trustedUsers`，配合 `--sandbox-mode false --permission-mode acceptEdits`。只有当用户明确表示“要拉外部朋友/客户共用”时，再按第四步引导开启「免 Docker 纯 API 多人模式」或「Docker 强隔离沙箱」。
+> 3. **遇到缺少 API Key、需要扫码或（多人版）需要安装 Docker Desktop 时，必须停下来用大白话明确请用户配合**，绝不带着报错启动机器人敷衍了事。
 > 4. **不需要单独全局安装 `claude.exe`**：`npm install` 已经内置 `@anthropic-ai/claude-agent-sdk` 的完整 `cli.js` 引擎，只需配好 `.env` 密钥或已有登录态即可直接对话。
 
 ---
@@ -16,17 +16,16 @@
 用户的安装提示词通常只有两三句话，**不需要用户在提示词里背命令**。你读完本手册后，在敲第一条安装命令之前，先用 5–8 句直观的大白话向用户交代清楚以下 3 件事，然后直接开始执行（只在需要用户配合时停下来）：
 
 1. **准备帮你搭什么**
-   - 在你的电脑上部署一个**全功能多用户隔离微信 AI 机器人** + **本机可视化管理后台**（`http://127.0.0.1:8787`，仅自己电脑能打开）。
-   - 主人微信直连本机 AI 引擎；朋友或同事扫码接入后自动进入独立 Docker 隔离沙箱（每人独立 `/work` 空间，看不到宿主机文件，也拿不到真实 API Key）。
+   - 在你的电脑上部署一个**微信 & 多平台 AI 机器人** + **本机可视化管理后台**（`http://127.0.0.1:8787`，仅自己电脑能打开）。
+   - **默认先装「免 Docker 单人轻装版」**（不用装 Docker，不占虚拟机内存，几分钟就能直接在微信里和 AI 对话）；如果以后要分享给朋友或客户，随时可按需升级成「纯 API 免 Docker 多人版」或「Docker 一户一容器强隔离版」。
    - 新用户首次发消息会自动收到纯文本使用说明（按权限档位自动匹配文案）。
 2. **会搭建哪些环境（自带 / 必需 / 可选）**
-   - **仓库自动装好**：Bot 核心程序、管理后台、**内置 Claude Code 引擎**（`@anthropic-ai/claude-agent-sdk` 的 `cli.js`，无需另装全局 `claude.exe`）、使用说明自动下发、离线自动重启巡检脚本。
-   - **电脑必需环境**：`Node.js 18+`（推荐 22）、`Git`；完整多人版还需要 **Docker Desktop / Docker Engine**（用来构建 `claude-sandbox:3` 隔离容器镜像）。
-   - **可选扩展（默认关闭，不装不影响核心功能）**：Python 3 + `ffmpeg` / `faster-whisper`（文档文本提取与离线语音转文字）、个人知识库路径提示、本机微信聊天记录只读查询、抖音评论导出 Excel（详见 `.env.example`）。
-3. **全程只需要你配合哪 3 件事**
-   - 提供一个可用的 **AI 密钥**（Anthropic 官方，或 DeepSeek / 智谱 / MiniMax / Kimi 等兼容 API Key），或确认复用本机已登录的 Claude / Antigravity / Grok；
-   - 用**主管理员手机微信**扫一次登录二维码并点确认；
-   - 确认安装并启动 **Docker Desktop**（默认完整版支持微信内发“添加用户”；若明确只要自己单人使用，回复确认即可切换单人版）。
+   - **仓库自动装好**：Bot 核心程序、管理后台、**内置 Claude Code 引擎**（`@anthropic-ai/claude-agent-sdk` 的 `cli.js`，无需另装全局 `claude.exe`）、使用说明自动下发、离线自动重启与游标自愈守护。
+   - **电脑必需环境**：仅 **`Node.js 18+`**（推荐 22）和 **`Git`**（**单人使用不需要安装 Docker！**）。
+   - **按需可选扩展（默认不装，不影响核心功能）**：Docker Desktop（仅给外人开放独立容器隔离时需要）、Python 3 + `ffmpeg` / `faster-whisper`（文档文本提取与离线语音转文字）、个人知识库路径提示等（详见 `.env.example`）。
+3. **全程只需要你配合哪 2 件事**
+   - 提供一个可用的 **AI 密钥**（如 DeepSeek 几元就能用且 2–5 秒秒回，或 Anthropic / 智谱 / MiniMax / Kimi 等），或直接复用你本机已登录的智能体（Claude / Antigravity / Codex / Grok / Gemini 等）；
+   - 用**主管理员手机微信**扫一次登录二维码并点确认（若想顺手接 Telegram / 飞书再按需填 Token；若明确要拉外部陌生人隔离共用再装 Docker）。
 
 ---
 
@@ -49,7 +48,7 @@
 git clone https://github.com/ainooo9/weixin-ai-bot.git
 cd weixin-ai-bot
 npm install
-npm run doctor -- --full --json
+npm run doctor -- --json
 ```
 
 ### 情况 B：旧版升级或半成品修复（本地已有仓库目录）
@@ -60,15 +59,15 @@ npm run doctor -- --full --json
 npm run stop
 git pull
 npm install
-npm run doctor -- --full --json
+npm run doctor -- --json
 ```
 
 > 若用户本地之前手动改过跟踪文件导致 `git pull` 冲突，先用大白话说明差异并备份/暂存（`git stash`）后再拉取，切勿覆盖丢失用户的密钥文件。
 
 直接读取体检 JSON，你就知道这台电脑缺哪几项（**已绿灯的项直接保留，缺什么补什么，不要盲猜**）：
 - **Node.js**：必须 `v18+`（推荐 `v22`）。
-- **AI 引擎**：`npm install` 已自带 Claude Agent SDK 内置引擎（`node_modules/@anthropic-ai/claude-agent-sdk/cli.js`），**无需**再全局装 `claude.exe`；同时也会自动检测本机是否已有 `antigravity (agy)` 或 `grok`。
-- **Docker**：默认完整版必需；如未安装或未启动，提示用户先打开/安装 Docker Desktop（见第四步）。
+- **AI 引擎**：`npm install` 已自带 Claude Agent SDK 内置引擎（`node_modules/@anthropic-ai/claude-agent-sdk/cli.js`），**无需**再全局装 `claude.exe`；同时也会自动检测本机是否已有 `antigravity (agy)`、`grok`、`codex`、`gemini` 等。
+- **Docker**：单人轻装版**不需要** Docker；只有用户要开启多人容器强隔离时才检查 Docker。
 
 ---
 
@@ -129,10 +128,11 @@ npm run detect-agent -- --json
    npm run login
    ```
 3. 如果终端二维码不好扫，把终端打印的 `https://liteapp.weixin.qq.com/...` 备用链接单独占一行发给用户。
-4. 扫码成功后，只读取 `~/.weixin-claude-bot/credentials.json` 里的 `userId` 和 `accountId`（**严禁打印 `botToken`**），直接用命令行写入白名单与管理员（或写 `config.json`）：
+4. 扫码成功后，只读取 `~/.weixin-claude-bot/credentials.json` 里的 `userId` 和 `accountId`（**严禁打印 `botToken`**），直接用命令行写入仅限主人自己的白名单与单人免 Docker 配置：
    ```bash
-   npm run config -- --allowed-users "<主人的 userId>" --trusted-users "<主人的 userId>" --cwd "<用户工作目录>" --multi-turn true
+   npm run config -- --allowed-users "<主人的 userId>" --trusted-users "<主人的 userId>" --sandbox-mode false --permission-mode acceptEdits --cwd "<用户工作目录>" --multi-turn true
    ```
+   > 若用户明确表示要开启多人容器隔离，再按第四步将 `--sandbox-mode` 设为 `true`。
 
 ### 可选：同时接入 Telegram / 飞书 / QQ 官方入口（全部免公网服务器）
 
@@ -148,22 +148,27 @@ npm run detect-agent -- --json
 
 ---
 
-## 第四步：配置 Docker 多用户隔离沙箱（默认必做）
+## 第四步：多用户隔离扩展（可选，单人使用直接跳过本步！）
 
-**默认必须完成本步，以保证微信内“添加用户”与多人强隔离全功能可用**：
+> **单人使用请直接跳过本步进入第五步**，无需安装 Docker，也不会在启动时卡等 Docker 预热。
 
-1. 若 `docker info` 失败，请停下来用大白话给用户提供两个清晰选择：
-   - **（推荐）装好并启动 Docker Desktop 后继续**：装完后拥有完整全功能（支持在微信里发“添加用户”拉朋友/同事扫码，每人独立容器互不可见）。
-   - **明确只要单人版（不装 Docker）**：仅当用户**明确回复选择单人版**时，才允许运行 `npm run config -- --sandbox-mode false`，并提前告知用户“以后微信里发‘添加用户’会处于关闭状态，等以后装了 Docker 再开启”。
-2. Docker 运行正常后：
-   - 复制 `sandbox/sandbox.config.example.json` 为 `sandbox/sandbox.config.json`。
-   - 填入真实的 `baseUrl`、`upstreamAuthToken`（绝不能留 `REPLACE_WITH_...` 占位符；可复用第二步的兼容 API Key）和 `model`，保持 `minBalance: 0`。
-   - 构建沙箱镜像（仅首次需要）：
+仅当用户明确提出「**我要把机器人分享给朋友、同事或客户一起用**」时，再给出下面两个清晰选项让用户选：
+
+### 选项 A（轻量免 Docker · 推荐给纯聊天场景）
+- 适合只聊对话、不需要给外人开放文件工具的场景：把默认外部用户引擎设为纯 API（`openai-api`，走 DeepSeek / 通义千问 / Kimi 等接口，**不碰宿主机任何文件、2–5 秒秒回、免装 Docker**）：
+  ```bash
+  npm run config -- --sandbox-mode true --default-backend openai-api
+  ```
+
+### 选项 B（Docker 一户一容器强隔离 · 完整多人工作空间）
+- 适合要让外部用户各自拥有独立 `/work` 文件夹运行工具的场景，需要安装并启动 **Docker Desktop / Docker Engine**：
+  1. 复制 `sandbox/sandbox.config.example.json` 为 `sandbox/sandbox.config.json`，填入真实的 `baseUrl`、`upstreamAuthToken`（绝不能留占位符）和 `model`，保持 `minBalance: 0`。
+  2. 构建沙箱镜像（仅首次需要）：
      ```bash
      docker build -t claude-sandbox:3 ./sandbox/image
      ```
-     （国内拉取基础镜像慢时加 `--build-arg BASE_IMAGE=docker.m.daocloud.io/library/node:22-slim`，并可在 `.env` 中设置 `SANDBOX_PROXY_IMAGE=docker.m.daocloud.io/library/node:22-slim` 让网关容器也走同一镜像源）
-   - 开启沙箱总开关：
+     （国内拉取基础镜像慢时加 `--build-arg BASE_IMAGE=docker.m.daocloud.io/library/node:22-slim`，并可在 `.env` 中设置 `SANDBOX_PROXY_IMAGE=docker.m.daocloud.io/library/node:22-slim`）
+  3. 开启沙箱总开关：
      ```bash
      npm run config -- --sandbox-mode true
      ```
@@ -188,17 +193,18 @@ npm run detect-agent -- --json
 
 运行一键体检 + **真实 AI 对话实测** + **在线心跳与后台检查**：
 
-- **全功能完整版（默认）必须通过**：
+- **默认免 Docker 单人版（以及免 Docker 纯 API 多人版）必须通过**：
+  ```bash
+  npm run doctor:lite
+  ```
+  （等价于 `npm run doctor -- --smoke --running`）
+- **开启了 Docker 多人隔离沙箱版时，必须通过**：
   ```bash
   npm run doctor:full
   ```
   （等价于 `npm run doctor -- --full --smoke --running`）
-- **仅当用户明确选择了单人无 Docker 版时，必须通过**：
-  ```bash
-  npm run doctor -- --smoke --running
-  ```
 
-**要求**：命令必须返回 **退出码 0（0 个 ❌ fail）**，其中 `smoke_local`（以及完整版的 `smoke_sandbox`）都必须看到真实模型回复！如果有任何 ❌ 红灯，必须按提示修好并重启 Bot 后重跑，直到全绿灯。
+**要求**：命令必须返回 **退出码 0（0 个 ❌ fail）**，其中 `smoke_local`（以及 Docker 版的 `smoke_sandbox`）都必须看到真实模型回复！如果有任何 ❌ 红灯，必须按提示修好并重启 Bot 后重跑，直到全绿灯。
 
 ---
 

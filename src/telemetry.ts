@@ -166,9 +166,15 @@ export function classifyFailure(err: unknown): FailureKind {
   const low = msg.toLowerCase();
 
   if (/超时|timeout|timed out|aborted/i.test(msg)) return "timeout";
-  if (/余额不足|insufficient balance|quota|429|rate limit|已用完|额度/i.test(low)) return "quota";
   if (
-    /401|403|unauthorized|invalid api key|invalid x-api-key|missing api key|not logged in|please run \/login|authentication|permission denied|授权失败/i.test(
+    /余额不足|余额用尽|消费上限|超额|insufficient balance|insufficient credits|available credits|out of credits|credit balance|spending limit|payment required|status 402|\b402\b|quota|429|rate limit|too many requests|billing|已用完|额度/i.test(
+      low,
+    )
+  ) {
+    return "quota";
+  }
+  if (
+    /401|403|unauthorized|invalid api key|invalid x-api-key|missing api key|not logged in|please run \/login|authentication|permission[- ]denied|授权失败/i.test(
       low,
     )
   ) {

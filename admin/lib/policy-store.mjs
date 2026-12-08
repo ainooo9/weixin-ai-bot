@@ -612,10 +612,10 @@ function doUpdateLocalBackend(body, opts) {
   const beforeAgyModel =
     typeof config.antigravityModel === "string" && config.antigravityModel.trim()
       ? config.antigravityModel.trim()
-      : "gemini-4-neon-high";
+      : "gemini-4-neon-medium";
 
   const finalBackend = nextBackend ?? beforeBackend;
-  const finalAgyModel = hasAgyModel ? (nextAgyModel || "gemini-4-neon-high") : beforeAgyModel;
+  const finalAgyModel = hasAgyModel ? (nextAgyModel || "gemini-4-neon-medium") : beforeAgyModel;
 
   if (beforeBackend === finalBackend && beforeAgyModel === finalAgyModel) {
     return {

@@ -26,10 +26,10 @@
 不想自己敲命令？把下面这段短提示词复制发给你常用的 AI 助手（**Claude Code / Antigravity / Codex / Grok / Gemini CLI / Cursor / OpenCode / Hermes** 等）即可——不管是全新安装还是升级修复旧版，它都会自己去读仓库手册，**优先识别并连接你当前正在用的智能体**，完成全套搭建与验收：
 
 ```text
-请帮我安装并配置这个全功能多平台 AI Bot（如果我电脑里已有旧版，请直接升级修好）：
+请帮我安装并配置这个微信 & 多平台 AI Bot（如果我电脑里已有旧版，请直接升级修好）：
 https://github.com/ainooo9/weixin-ai-bot
 
-动手前先完整阅读仓库里的 AI-INSTALL.md，先用大白话告诉我准备做什么和需要我配合什么，再优先识别并复用我当前正在用的智能体（或帮我配置 API Key），完成全部环境搭建、配置和验收。全程不用让我手动敲命令，需要我提供密钥、扫码或确认时再叫我。
+动手前先完整阅读仓库里的 AI-INSTALL.md，默认先按免 Docker 单人轻装版给我装好（除非我明确要给外人多人隔离共用，否则不要让我装 Docker），先用大白话告诉我准备做什么和需要我配合什么，再优先识别并复用我当前正在用的智能体（或帮我配置 API Key），完成全部搭建和验收。全程不用让我手动敲命令，需要我提供密钥、扫码或确认时再叫我。
 ```
 
 > 📘 零基础新手先看离线图文页：[INSTALL-GUIDE.html](INSTALL-GUIDE.html)（含全部 API 申请直达超链接与 `.env` 生成器）
@@ -60,7 +60,7 @@ https://github.com/ainooo9/weixin-ai-bot
 |---|---|---|---|
 | **Node.js** | 18+（推荐 22） | 必需 | 运行 Bot 与管理后台 |
 | **AI 密钥或登录态** | — | 必需 | `npm install` **已内置 Claude Code 引擎**（无需单独全局安装 `claude.exe`）；在 `.env` 填 Anthropic / DeepSeek 等兼容 API Key，或使用本机已有 Claude / Antigravity / Grok 即可 |
-| **Docker Desktop / Docker Engine** | 任意稳定版 | 多用户沙箱必需 | 为外部用户提供一户一容器隔离；开启后才允许微信内发“添加用户” |
+| **Docker Desktop / Docker Engine** | 任意稳定版 | **可选（单人免装）** | 单人使用或纯 API 多人聊天完全无需安装；仅在开放外部用户独立文件容器强隔离时需要 |
 | **Python 3 + ffmpeg** | 3.10+ | 可选 | 文档文本提取（`openpyxl` / `python-docx` / `pypdf`）及本地离线语音转写（`faster-whisper`） |
 | **手机微信** | 任意版本 | 必需 | 扫码登录与收发消息 |
 
@@ -90,16 +90,17 @@ npm run login
 # 查看当前配置
 npm run config
 
-# 切换本机默认引擎 / 模型 / 权限模式 / 沙箱开关 / 工作目录
+# 切换本机默认引擎 / 模型 / 权限模式 / 单人免 Docker / 工作目录
 npm run config -- --local-backend claude
-npm run config -- --model claude-sonnet-4-6
+npm run config -- --model deepseek-chat
 npm run config -- --permission-mode acceptEdits
-npm run config -- --sandbox-mode true
+npm run config -- --sandbox-mode false
 npm run config -- --cwd /path/to/your/workspace
 
 # 一键体检与真对话验收（推荐每次安装或改动后跑一遍）
 npm run doctor
-npm run doctor:full   # 完整版硬验收：含 Docker 沙箱 + 真模型回复 + 心跳与后台在线
+npm run doctor:lite   # 默认免 Docker 轻装版硬验收：真模型回复 + 心跳与后台在线
+npm run doctor:full   # Docker 多人强隔离版硬验收：含 Docker 沙箱 + 真模型回复 + 在线检查
 ```
 
 首次运行后会在 `~/.weixin-claude-bot/config.json` 生成配置文件。建议把自己的微信 ID（可在 `credentials.json` 的 `userId` 查看）加入 `allowedUsers` 和 `trustedUsers`，避免陌生人直接访问。

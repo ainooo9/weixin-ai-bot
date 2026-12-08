@@ -50,7 +50,7 @@ export const BACKEND_META: Record<LocalBackend, BackendMeta> = {
     label: "Antigravity CLI（Google / agy）",
     shortLabel: "Antigravity",
     kind: "cli",
-    defaultModel: "gemini-4-neon-high",
+    defaultModel: "gemini-4-neon-medium",
     isolationNote: "本机账号软隔离（独立工作目录 + acceptEdits + 每日配额）",
     description: "复用本机已登录的 Antigravity (agy) CLI，无需额外申请 API Key。",
   },

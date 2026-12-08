@@ -13,7 +13,7 @@ import type { ClaudeOptions, ClaudeResponse } from "./handler.js";
 import { normalizeUsage, type TokenUsage } from "../telemetry.js";
 
 export const DEFAULT_GROK_MODEL = "grok-4.7-build-fast";
-export const DEFAULT_GROK_REASONING_EFFORT = "xhigh";
+export const DEFAULT_GROK_REASONING_EFFORT = "medium";
 
 const GROK_EFFORTS = new Set(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
 const GROK_PERMISSIONS = new Set([

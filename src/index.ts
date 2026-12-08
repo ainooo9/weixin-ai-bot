@@ -96,6 +96,7 @@ import {
   recordSandboxUsage,
   resetSandboxFor,
   sandboxUserId,
+  shouldWarmupDockerSandbox,
   warmupSandbox,
   type SandboxResult,
 } from "./claude/sandbox.js";
@@ -147,7 +148,7 @@ const TRANSCRIPT_OUTPUT_RULE =
   "当用户要求提取、整理或转写视频/语音文案时，只输出整理后的最终文案；不要输出时间戳、原始转写、识别存疑、纠错表、处理过程、工具或文件路径说明、标题、下一步建议或文件提议。";
 
 // 慢请求提醒：超过这两个时间还没出结果，就先给用户发一条消息
-const SLOW_NOTICE_MS = 6_000; // 6 秒还没回复
+const SLOW_NOTICE_MS = 10_000; // 10 秒还没回复（10 秒内答完不发等待提醒）
 const LONG_NOTICE_MS = 45_000; // 45 秒还在跑
 
 // 版本号写进心跳，后台用它确认跑的是哪一版
@@ -561,6 +562,31 @@ export function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promis
 // --- 失败原因分类：每种情况都回一条，并说清楚是哪一类 ---
 
 type FailureInfo = { icon: string; label: string; hint: string };
+
+/** 仅发给本机直连管理员的直白排查提示（不泄露密钥、Token 或真实模型名）。 */
+export function formatAdminFailureHint(err: unknown): string {
+  switch (classifyFailure(err)) {
+    case "quota":
+      return "（管理员提示：当前 AI 账号余额用完、触发月消费上限或频控，请充值/调高限额，或在 http://127.0.0.1:8787 切换其他引擎）";
+    case "auth":
+      return "（管理员提示：API 密钥无效或本机 AI 登录已过期，请核对 .env 密钥或重新登录后跑 npm run doctor -- --smoke）";
+    case "sandbox":
+      return "（管理员提示：Docker 未运行或沙箱镜像未就绪；单人免 Docker 可运行 npm run config -- --sandbox-mode false）";
+    case "timeout":
+      return "（管理员提示：当前模型响应超时，可换用更轻量/低推理模型，或发「新对话」清空旧上下文）";
+    default:
+      return "（管理员排查：请在电脑项目目录运行 npm run doctor -- --smoke 查看具体原因）";
+  }
+}
+
+/** 微信服务端作废旧同步游标时持续返回 ret=-1（不带 errcode）；连续 2 次失败后应自动清空游标重连。 */
+export function shouldResetStaleCursor(
+  resp: { ret?: number; errcode?: number },
+  cursor: string | undefined,
+  consecutiveFailures: number,
+): boolean {
+  return resp.ret === -1 && !resp.errcode && Boolean(cursor) && consecutiveFailures >= 2;
+}
 
 export function describeFailure(err: unknown): FailureInfo {
   switch (classifyFailure(err)) {
@@ -2795,9 +2821,7 @@ export async function handleMessage(
     // 不附带原始错误：错误里可能包含真实模型名/厂商，技术细节只进日志与遥测。
     const fail = describeFailure(err);
     const adminTip =
-      isTrusted && !useSandbox
-        ? "（管理员排查：请在电脑项目目录运行 npm run doctor -- --smoke 查看具体原因）"
-        : "";
+      isTrusted && !useSandbox ? formatAdminFailureHint(err) : "";
     await client
       .sendText(
         fromUser,
@@ -2934,8 +2958,8 @@ async function main() {
   loadContextTokens();
   loadSessionIds();
 
-  // 启动预热：先等 Docker 就绪并把模型网关拉起来，避免第一条消息等冷启动。
-  if (state.config.sandboxMode) {
+  // 启动预热：仅在确实有用户走 Docker 沙箱且未设 SKIP_DOCKER_WARMUP 时才拉起 Docker/网关。
+  if (shouldWarmupDockerSandbox(state.config)) {
     console.log("⏳ 正在预热沙箱（Docker + 模型网关）...");
     try {
       const warm = await warmupSandbox({ waitMs: 120_000 });
@@ -2953,6 +2977,8 @@ async function main() {
         `⚠️ 沙箱预热失败：${err instanceof Error ? err.message : String(err)}。沙箱用户暂时会收到故障提示。`,
       );
     }
+  } else if (state.config.sandboxMode) {
+    console.log("ℹ️  已跳过 Docker 预热（未配置 Docker 沙箱用户或已设置 SKIP_DOCKER_WARMUP）。");
   }
 
   // 启动后告诉管理员一声，方便确认"机器人活着"。
@@ -3103,6 +3129,16 @@ async function runAccountLoop(
         }
 
         consecutiveFailures++;
+        if (shouldResetStaleCursor(resp, client.cursor, consecutiveFailures)) {
+          console.warn(
+            `⚠️  ${label} 同步游标已失效（ret=-1），已自动清空游标并重连...`,
+          );
+          client.cursor = "";
+          saveSyncBufFor(account.accountId, account.isPrimary, "");
+          consecutiveFailures = 0;
+          await sleep(1_000);
+          continue;
+        }
         if (consecutiveFailures >= 3 && offlineSince === null) {
           offlineSince = Date.now();
           recordEvent({
