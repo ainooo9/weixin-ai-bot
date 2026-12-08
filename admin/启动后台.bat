@@ -26,7 +26,7 @@ if not errorlevel 1 (
   schtasks /Change /TN "WeChatBotAdmin" /ENABLE >nul 2>&1
   schtasks /Run /TN "WeChatBotAdmin" >nul 2>&1
 ) else (
-  start "WeChat Bot Admin" /min cmd /c "node admin\server.mjs >> %LOG% 2>&1"
+  start "WeChat Bot Admin" /min cmd /c "node admin\server.mjs >> "%LOG%" 2>&1"
 )
 
 powershell -NoProfile -Command "$ok=$false; for($i=0;$i -lt 20;$i++){ try{ $c=[System.Net.Sockets.TcpClient]::new('127.0.0.1',8787); $c.Close(); $ok=$true; break }catch{ Start-Sleep -Milliseconds 500 } }; if(-not $ok){ exit 1 }"

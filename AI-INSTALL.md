@@ -34,7 +34,7 @@
 1. **绝不打印或外传密钥**：严禁在聊天回复、日志或公开位置输出 `credentials.json` 中的 `botToken`、`accounts.json`、`.env` 或 `sandbox.config.json` 里的任何 API Key。
 2. **绝不留空白名单**：`~/.weixin-claude-bot/config.json` 中必须把主人的 `userId` 写入 `allowedUsers`，禁止留空数组（空数组等于所有人可用）。
 3. **只信任主人自己**：只有主人自己的 `userId` 才能放进 `trustedUsers`；其他外部用户一律走 Docker 隔离沙箱（`sandboxMode: true`）。
-4. **清除嵌套环境变量**：启动机器人前必须清理 `CLAUDE_*` 和 `ORCA_*` 继承变量（保留显式指定的 `CLAUDE_CODE_PATH`），避免子进程误认父会话卡死。
+4. **清除嵌套环境变量**：启动机器人前必须清理 `CLAUDECODE`、`CLAUDE_*` 和 `ORCA_*` 继承变量（保留显式指定的 `CLAUDE_CODE_PATH`；仓库内置 `src/claude/handler.ts` 也会自动清理），避免子进程误认父会话卡死。
 
 ---
 
@@ -92,7 +92,7 @@ npm run detect-agent -- --json
     （或 `npm run config -- --local-backend auto`；也可手动指定 `--local-backend codex | gemini | opencode | hermes | cursor | antigravity | grok | claude`）
 - **路线 2（最通用 · 多人 Docker 强隔离必用：Anthropic 兼容 API Key）**：
   - 复制 `.env.example` 为 `.env`（机器人启动会自动读取 `.env`）。
-  - 请用户按 `INSTALL-GUIDE.html` 提供一个 **Anthropic 官方或兼容 Anthropic 协议的 API Key**（推荐 DeepSeek：`https://platform.deepseek.com/api_keys`，也支持 Anthropic 官方、智谱 GLM、MiniMax 等）。
+  - 请用户按 `INSTALL-GUIDE.html` 提供一个 **Anthropic 官方或兼容 Anthropic 协议的 API Key**（推荐 [DeepSeek API Keys](https://platform.deepseek.com/api_keys)，也支持 Anthropic 官方、智谱 GLM、MiniMax 等）。
   - 由你写入 `.env`：
     ```env
     ANTHROPIC_BASE_URL=https://api.deepseek.com/anthropic
@@ -155,7 +155,7 @@ npm run detect-agent -- --json
 仅当用户明确提出「**我要把机器人分享给朋友、同事或客户一起用**」时，再给出下面两个清晰选项让用户选：
 
 ### 选项 A（轻量免 Docker · 推荐给纯聊天场景）
-- 适合只聊对话、不需要给外人开放文件工具的场景：把默认外部用户引擎设为纯 API（`openai-api`，走 DeepSeek / 通义千问 / Kimi 等接口，**不碰宿主机任何文件、2–5 秒秒回、免装 Docker**）：
+- 适合只聊对话、不需要给外人开放文件工具的场景：先确认 `.env` 中已填好 `OPENAI_BASE_URL`、`OPENAI_API_KEY`、`OPENAI_MODEL`（如 DeepSeek / 通义千问 / Kimi），再把默认外部用户引擎设为纯 API（`openai-api`，**不碰宿主机任何文件、2–5 秒秒回、免装 Docker**）：
   ```bash
   npm run config -- --sandbox-mode true --default-backend openai-api
   ```
@@ -177,7 +177,7 @@ npm run detect-agent -- --json
 
 ## 第五步：启动机器人与本机管理后台
 
-1. **启动微信 Bot**（务必清理 `CLAUDE_*` 和 `ORCA_*` 环境变量，并脱离当前短命命令窗口持续运行）：
+1. **启动微信 Bot**（务必清理 `CLAUDECODE`、`CLAUDE_*` 和 `ORCA_*` 环境变量，并脱离当前短命命令窗口持续运行）：
    - Windows：用独立窗口或后台运行 `启动机器人.bat`（或直接注册 `scripts/install-watchdog-task.ps1` 自动拉起）。
    - macOS / Linux：用 `nohup` / `tmux` / `pm2` / `systemd` 常驻运行 `npm start`。
 2. **启动可视化管理后台**（仅监听 `127.0.0.1:8787`）：
@@ -216,7 +216,7 @@ npm run detect-agent -- --json
    > 1. 先发 **“你好”**（机器人会自动把完整纯文本使用说明发给你）；
    > 2. 再发 **“1+1等于几，只回数字”**（确认真 AI 引擎在微信里回复正常）。
 3. 用户发完后，核对 `~/.weixin-claude-bot/usage-guide-state.json` 已写入主人的 `userId` 记录，再给出简洁完工总结：
-   - 当前模式（全功能 Docker 沙箱版 / 单人简化版）与在线状态
+   - 当前模式（免 Docker 单人轻装版 / 纯 API 多人版 / Docker 强隔离沙箱版）与在线状态
    - 实际使用的 AI 引擎与模型
    - 本机管理后台地址：`http://127.0.0.1:8787`
    - 常用微信口令：**“使用说明”**（随时重看）、**“新对话”**（清空记忆）、**“添加用户”**（完整版可用）

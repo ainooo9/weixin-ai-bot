@@ -14,5 +14,5 @@
    - 默认按**免 Docker 单人轻装版**安装（`--sandbox-mode false`，白名单仅放主人自己），绝不强迫单人用户装 Docker；仅当用户明确要分享给外部陌生人时，再按需启用免 Docker 纯 API 多人模式或 Docker 强隔离沙箱。
 4. **硬验收与安全红线**：
    - 默认单人版必须通过 `npm run doctor:lite`（退出码 `0`）；开启 Docker 多人沙箱版时必须通过 `npm run doctor:full`，再完成微信端双验收，否则禁止汇报完工。
-   - 启动 Bot 前务必清理继承的 `CLAUDE_*` 和 `ORCA_*` 环境变量（保留手动指定的 `CLAUDE_CODE_PATH`）。
+   - 启动 Bot 前务必清理继承的 `CLAUDECODE`、`CLAUDE_*` 和 `ORCA_*` 环境变量（保留手动指定的 `CLAUDE_CODE_PATH`）。
    - 严禁在聊天或日志中打印任何 Token / API Key；`allowedUsers` 禁止留空数组；只有主人自己的 `userId` 可写入 `trustedUsers`。

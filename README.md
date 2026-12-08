@@ -84,18 +84,17 @@ npm run login
 
 终端会打印二维码（以及浏览器备用链接），用**主管理员微信**扫码并在手机上确认。凭证会以仅当前用户可读权限（`0600`）保存在 `~/.weixin-claude-bot/credentials.json`（可通过环境变量 `WEIXIN_CLAUDE_BOT_HOME` 修改目录）。
 
-### 3. 基础配置（可选）
+### 3. 连接 AI 引擎并配置单人免 Docker 模式（必做）
 
 ```bash
-# 查看当前配置
-npm run config
+# 方式 A：自动复用你本机已登录的智能体（Claude / Antigravity / Grok / Codex / Gemini 等）
+npm run detect-agent -- --apply
 
-# 切换本机默认引擎 / 模型 / 权限模式 / 单人免 Docker / 工作目录
-npm run config -- --local-backend claude
-npm run config -- --model deepseek-chat
-npm run config -- --permission-mode acceptEdits
-npm run config -- --sandbox-mode false
-npm run config -- --cwd /path/to/your/workspace
+# 方式 B：使用 API Key（如 DeepSeek 2–5 秒秒回）：复制 .env.example 为 .env 并填入密钥，然后执行：
+npm run config -- --local-backend claude --model deepseek-chat
+
+# 必做：写入自己的微信 userId 白名单（见 ~/.weixin-claude-bot/credentials.json）并关闭单人无需使用的 Docker 预热
+npm run config -- --allowed-users "<你的userId>" --trusted-users "<你的userId>" --sandbox-mode false --permission-mode acceptEdits
 
 # 一键体检与真对话验收（推荐每次安装或改动后跑一遍）
 npm run doctor
@@ -103,7 +102,7 @@ npm run doctor:lite   # 默认免 Docker 轻装版硬验收：真模型回复 + 
 npm run doctor:full   # Docker 多人强隔离版硬验收：含 Docker 沙箱 + 真模型回复 + 在线检查
 ```
 
-首次运行后会在 `~/.weixin-claude-bot/config.json` 生成配置文件。建议把自己的微信 ID（可在 `credentials.json` 的 `userId` 查看）加入 `allowedUsers` 和 `trustedUsers`，避免陌生人直接访问。
+首次运行后会在 `~/.weixin-claude-bot/config.json` 生成配置文件。请务必把自己的微信 `userId` 加入 `allowedUsers` 和 `trustedUsers`，避免陌生人直接访问。
 
 ### 4. 启动机器人与管理后台
 

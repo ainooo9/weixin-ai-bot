@@ -218,7 +218,8 @@ export function evaluateStaticChecks(
 ): DoctorCheck[] {
   const checks: DoctorCheck[] = [];
   const defaultPureApi = snap.config.defaultPolicy?.backend === "openai-api";
-  const needSandbox = (opts.full || snap.config.sandboxMode === true) && !defaultPureApi;
+  const needSandbox =
+    (opts.full || (snap.configExists && snap.config.sandboxMode === true)) && !defaultPureApi;
 
   // 1. Node version
   checks.push(
@@ -446,6 +447,28 @@ export function evaluateStaticChecks(
       detail: "未找到 GROK_HOME 或 ~/.grok，计划任务后台启动可能提示未登录",
       fix: "在 .env 中显式设置 GROK_HOME 并完成 grok 登录",
     });
+  }
+
+  if (defaultPureApi && snap.localBackend !== "openai-api") {
+    const openaiProbed = snap.agentReport?.agents.find((a) => a.id === "openai-api");
+    if (openaiProbed) {
+      checks.push(
+        openaiProbed.ready
+          ? {
+              id: "external_openai_api",
+              label: "外部用户纯 API 引擎（openai-api）",
+              level: "pass",
+              detail: openaiProbed.detail,
+            }
+          : {
+              id: "external_openai_api",
+              label: "外部用户纯 API 引擎（openai-api）",
+              level: "fail",
+              detail: openaiProbed.detail,
+              fix: "在 .env 中补齐 OPENAI_BASE_URL、OPENAI_API_KEY 与 OPENAI_MODEL（详见 INSTALL-GUIDE.html）",
+            },
+      );
+    }
   }
 
   // 6. Sandbox mode & config
@@ -767,7 +790,7 @@ async function runSmokeTests(
     });
     const reply = r.text;
     const clean = reply.replace(/\s+/g, " ").trim();
-    const ok = Boolean(clean) && !clean.startsWith("⚠️");
+    const ok = Boolean(clean) && !clean.startsWith("⚠️") && !/未返回文本内容/.test(clean);
     results.push({
       id: "smoke_local",
       label: `真实对话测试（${snap.localBackend}）`,
@@ -794,6 +817,47 @@ async function runSmokeTests(
   } finally {
     for (const [k, v] of Object.entries(savedEnv)) {
       if (v !== undefined) process.env[k] = v;
+    }
+  }
+
+  if (
+    snap.config.defaultPolicy?.backend === "openai-api" &&
+    snap.localBackend !== "openai-api"
+  ) {
+    try {
+      const start = Date.now();
+      const r = await askBackend("openai-api", prompt, {
+        model: "",
+        maxTurns: 1,
+        systemPrompt: "只用纯文本回复。",
+        cwd,
+        permissionMode: "acceptEdits",
+        timeoutMs: 60_000,
+      });
+      const clean = (r.text || "").replace(/\s+/g, " ").trim();
+      const ok = Boolean(clean) && !clean.startsWith("⚠️") && !/未返回文本内容/.test(clean);
+      results.push({
+        id: "smoke_external_openai",
+        label: "外部用户纯 API 真实对话测试（openai-api）",
+        level: ok ? "pass" : "fail",
+        detail: ok
+          ? `通过（${Date.now() - start}ms，回复：${clean.slice(0, 40)}）`
+          : `未拿到有效回复：${clean.slice(0, 120)}`,
+        ...(ok
+          ? {}
+          : { fix: "请检查 .env 中的 OPENAI_BASE_URL、OPENAI_API_KEY 与 OPENAI_MODEL" }),
+      });
+    } catch (err) {
+      const msg = (err instanceof Error ? err.message : String(err))
+        .replace(/\s+/g, " ")
+        .slice(0, 220);
+      results.push({
+        id: "smoke_external_openai",
+        label: "外部用户纯 API 真实对话测试（openai-api）",
+        level: "fail",
+        detail: `调用失败：${msg}`,
+        fix: "请检查 .env 中的 OPENAI_BASE_URL、OPENAI_API_KEY 与 OPENAI_MODEL",
+      });
     }
   }
 

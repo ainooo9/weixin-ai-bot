@@ -109,3 +109,47 @@ test("permissionMode=auto 给出降级警告，避免非 Team 账号直接崩溃
   const checks = evaluateStaticChecks(snap, { full: false, running: false });
   assert.equal(checks.find((c) => c.id === "permission_mode")?.level, "warn");
 });
+
+test("首次空环境（尚无 config.json 且非 --full）不因缺 Docker 误报红灯", () => {
+  const snap = baseSnap({
+    configExists: false,
+    dockerReady: false,
+    sandboxImageBuilt: false,
+    sandboxConfigExists: false,
+    sandboxBaseUrlConfigured: false,
+    sandboxKeyConfigured: false,
+  });
+  const checks = evaluateStaticChecks(snap, { full: false, running: false });
+  assert.equal(checks.find((c) => c.id === "sandbox_config")?.level, "warn");
+  assert.equal(checks.find((c) => c.id === "sandbox_docker")?.level, "warn");
+});
+
+test("免 Docker 纯 API 多人模式缺少 openai-api 鉴权时直接 fail", () => {
+  const snap = baseSnap({
+    dockerReady: false,
+    sandboxImageBuilt: false,
+    agentReport: {
+      hostHint: null,
+      recommended: "claude",
+      recommendedReady: true,
+      agents: [
+        {
+          id: "openai-api",
+          label: "OpenAI 兼容 API",
+          installed: false,
+          ready: false,
+          detail: "未配置 OPENAI_API_KEY",
+        },
+      ],
+    },
+  });
+  snap.config.defaultPolicy = {
+    tier: "sandbox",
+    network: "gateway",
+    dailyReplies: 100,
+    dailyTokens: 500000,
+    backend: "openai-api",
+  };
+  const checks = evaluateStaticChecks(snap, { full: false, running: false });
+  assert.equal(checks.find((c) => c.id === "external_openai_api")?.level, "fail");
+});

@@ -81,6 +81,16 @@ export function resolveClaudeExecutable(opts?: {
  */
 function ensureClaudeEnv(): void {
   loadDotEnvOnce();
+  // 清理父会话（Claude Code / Orca）透传的嵌套标识，避免 macOS/Linux 直接 npm start 时触发嵌套冲突。
+  for (const key of Object.keys(process.env)) {
+    if (
+      key === "CLAUDECODE" ||
+      (key.startsWith("CLAUDE_") && key !== "CLAUDE_CODE_PATH") ||
+      key.startsWith("ORCA_")
+    ) {
+      delete process.env[key];
+    }
+  }
   try {
     const file = path.join(os.homedir(), ".claude", "settings.json");
     const raw = JSON.parse(fs.readFileSync(file, "utf8")) as { env?: unknown };
